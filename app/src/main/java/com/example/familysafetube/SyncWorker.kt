@@ -162,10 +162,12 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         } catch (e: DriveAuthException) {
             // Signed out elsewhere, consent withdrawn, access not granted: only the parent can fix it.
             Log.w(TAG, "Drive sign-in problem: ${e.message}")
+            SyncReport.recordFailure()
             emitProgress(str(R.string.sync_signin_again), 0, 0, status = "error")
             Result.failure()
         } catch (e: Exception) {
             Log.e(TAG, "Sync failed: ${e.message}", e)
+            SyncReport.recordFailure()
             emitProgress(str(R.string.sync_failed_short), 0, 0, status = "error")
             Result.retry()
         }
@@ -218,6 +220,11 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         }
 
         val scanProblems = scan.failedCategories
+        SyncReport.record(
+            ok = scan.missing.isEmpty() && scanProblems.isEmpty() && failed == 0,
+            newFiles = done, removed = deleted, failed = failed
+        )
+
         val msg = when {
             scan.missing.isNotEmpty() -> str(R.string.sync_folders_missing, scan.missing.joinToString())
             scanProblems.isNotEmpty() -> str(R.string.sync_partial, scanProblems.joinToString())

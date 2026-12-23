@@ -219,3 +219,12 @@ tools/compose_check.py
 tools/import_check.py
 tools/static_audit.py
 version.properties
+app/src/main/java/com/example/familysafetube/OfflinePlaylist.kt
+app/src/main/java/com/example/familysafetube/SyncReport.kt
+app/src/main/java/com/example/familysafetube/VideoPickerActivity.kt
+app/src/main/java/com/example/familysafetube/ui/VideoPickerScreen.kt
+app/src/main/java/com/example/familysafetube/ui/SyncStatusCard.kt
+app/src/main/java/com/example/familysafetube/update/UpdateDownloadWorker.kt
+app/src/test/java/com/example/familysafetube/OfflinePlaylistTest.kt
+app/src/test/java/com/example/familysafetube/update/UpdateResumeTest.kt
+docs/changes/CHANGES-phase23.md

@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
 import com.example.familysafetube.LockKind
 import com.example.familysafetube.MainUiState
 
-/** Where the parent currently is. Only one parent dialog is ever open at a time. */
+/** Where the parent currently is. Screens opened from Settings are drawn on top of it, so Settings keeps its state. */
 private sealed interface Flow {
     data object None : Flow
     data class Gate(val then: GateNext) : Flow
@@ -59,6 +59,7 @@ fun AppRoot(
 ) {
     var flow by remember { mutableStateOf<Flow>(Flow.None) }
     val close = { flow = Flow.None }
+    var settingsPage by remember { mutableStateOf<SettingsPage?>(null) }
 
     LaunchedEffect(openUpdates) {
         if (openUpdates) {
@@ -94,13 +95,32 @@ fun AppRoot(
         )
     }
 
+    // Stays composed under the screens it opens, so the page and any unsaved changes are still there on return.
+    val inSettings = when (val f = flow) {
+        Flow.Settings, Flow.PinMenu, Flow.PinCreate, Flow.ClearConfirm, Flow.Dashboard, Flow.QuizEditor -> true
+        is Flow.Updates -> f.fromSettings
+        else -> false
+    }
+    if (inSettings) SettingsDialog(
+        page = settingsPage,
+        onPage = { settingsPage = it },
+        onDismiss = close,
+        onSaved = { actions.settingsSaved(); flow = Flow.None },
+        onPin = { flow = Flow.PinMenu },
+        onClearStorage = { flow = Flow.ClearConfirm },
+        onDashboard = { flow = Flow.Dashboard },
+        onQuizEditor = { flow = Flow.QuizEditor },
+        onUpdates = { flow = Flow.Updates(fromSettings = true) },
+        drive = actions
+    )
+
     when (val f = flow) {
         Flow.None -> Unit
 
         is Flow.Gate -> ParentGate(
             onSuccess = {
                 when (f.then) {
-                    GateNext.SETTINGS -> flow = Flow.Settings
+                    GateNext.SETTINGS -> { settingsPage = null; flow = Flow.Settings }
                     GateNext.RESET_TIMER -> { actions.resetTimer(); flow = Flow.None }
                     GateNext.UPDATES -> flow = Flow.Updates(fromSettings = false)
                     GateNext.UNLOCK ->
@@ -110,16 +130,7 @@ fun AppRoot(
             onDismiss = close
         )
 
-        Flow.Settings -> SettingsDialog(
-            onDismiss = close,
-            onSaved = { actions.settingsSaved(); flow = Flow.None },
-            onPin = { flow = Flow.PinMenu },
-            onClearStorage = { flow = Flow.ClearConfirm },
-            onDashboard = { flow = Flow.Dashboard },
-            onQuizEditor = { flow = Flow.QuizEditor },
-            onUpdates = { flow = Flow.Updates(fromSettings = true) },
-            drive = actions
-        )
+        Flow.Settings -> Unit      // drawn above
 
         Flow.PinMenu -> PinMenuDialog(
             onDismiss = { flow = Flow.Settings },
@@ -141,7 +152,7 @@ fun AppRoot(
 
         Flow.GrantTime -> GrantTimeDialog(
             onGrant = { minutes -> actions.unlock(minutes); flow = Flow.None },
-            onOpenSettings = { flow = Flow.Settings },
+            onOpenSettings = { settingsPage = null; flow = Flow.Settings },
             onDismiss = close
         )
 

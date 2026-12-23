@@ -58,7 +58,6 @@
     <string name="settings_limit_videos">Videos limit (mins, 0 = unlimited)</string>
     <string name="settings_limit_images">Images limit (mins, 0 = unlimited)</string>
     <string name="settings_sync_time">🔄  Auto-sync time (runs daily at this hour)</string>
-    <string name="settings_options">⚙️  Options</string>
     <string name="settings_wifi_only">Sync on Wi-Fi only</string>
     <string name="settings_voice">Enable voice-over</string>
     <string name="settings_autoplay">Autoplay next video (off = loop current)</string>
@@ -71,9 +70,7 @@
     <string name="settings_phone_unavailable">This phone has no screen lock yet. Set one in the phone Settings to use this; until then the app PIN or maths question is used.</string>
     <string name="settings_phone_no_bio">No face or fingerprint is set up on this phone yet. Until then the app PIN or maths question is used.</string>
     <string name="chip_minutes">%1$d min</string>
-    <string name="settings_actions">🛠  Actions</string>
     <string name="settings_clear_storage">🗑️  Clear Offline Storage</string>
-    <string name="settings_view_dashboard">📊  View Dashboard</string>
     <string name="settings_saved">✅ Settings saved</string>
     <string name="err_limit">Enter a valid time limit (minutes)</string>
     <string name="err_sync_time">Invalid sync time — use HH:mm (24h) format</string>
@@ -174,7 +171,6 @@ Tap \"Allow\" to let sync finish reliably in the background.</string>
     <string name="settings_remote_ok">Last applied: %1$s</string>
     <string name="settings_remote_bad">Last file was invalid and was ignored (%1$s)</string>
     <string name="settings_quiz_label">🧩  Quiz &amp; rewards</string>
-    <string name="settings_quiz_enable">Show the Quiz game</string>
     <string name="warn_minutes">⏱ %1$d minutes left</string>
     <string name="warn_one_minute">⏱ Less than a minute left!</string>
     <string name="mode_quiz">QUIZ MODE</string>
@@ -266,7 +262,6 @@ Tap \"Allow\" to let sync finish reliably in the background.</string>
     <string name="dash_quiz_level_up">💡 Doing very well. Try the “%1$s” level.</string>
     <string name="dash_quiz_level_down">💡 This may be too hard. Try the “%1$s” level.</string>
     <string name="settings_quiz_phonics">Include letter ↔ word questions (for older toddlers)</string>
-    <string name="settings_match_enable">Show the Matching game</string>
     <string name="mode_match">MATCHING MODE</string>
     <string name="match_subtitle">Tap two that go together</string>
     <string name="sticker_new">New sticker!</string>
@@ -398,4 +393,38 @@ Tap \"Allow\" to let sync finish reliably in the background.</string>
     <string name="celeb_gender_girl">Girl</string>
     <string name="celeb_no_voice">This phone has no voice installed for this language, so the phone voice will stay silent. Install one in the phone\'s text-to-speech settings.</string>
     <string name="celeb_open_voice_settings">Open voice settings</string>
+
+    <!-- Settings menu, offline video picker, home cards, sync status -->
+    <string name="action_back">Back</string>
+    <string name="settings_page_time">Screen time</string>
+    <string name="settings_page_home">Home screen and videos</string>
+    <string name="settings_page_quiz">Quiz and games</string>
+    <string name="settings_page_drive">Drive and sync</string>
+    <string name="settings_page_security">Parent lock</string>
+    <string name="settings_page_app">App and storage</string>
+    <string name="settings_page_dashboard">Parent dashboard</string>
+    <string name="settings_sum_time">%1$s min a day · bedtime %2$s</string>
+    <string name="settings_sum_home">Show or hide cards, shuffle, video pictures</string>
+    <string name="settings_sum_quiz">Language, level, celebration, cards</string>
+    <string name="settings_sum_security">Phone lock and PIN</string>
+    <string name="settings_sum_app">Updates and offline storage</string>
+    <string name="settings_sum_dashboard">Screen time and learning progress</string>
+    <string name="settings_cards_title">Cards on the home screen</string>
+    <string name="settings_videos_title">Offline videos</string>
+    <string name="settings_pictures_title">Pictures</string>
+    <string name="settings_weekend_title">Weekend</string>
+    <string name="settings_shuffle">Shuffle videos (a new order every time)</string>
+    <string name="settings_picker">Choose a video from pictures before playing</string>
+    <string name="picker_play_all">Play all</string>
+    <string name="home_no_cards">All cards are hidden. Turn them on in Settings.</string>
+    <string name="sync_card_title">Sync status</string>
+    <string name="sync_card_never">No sync has been recorded yet.</string>
+    <string name="sync_card_last">Last sync: %1$s</string>
+    <string name="sync_card_ok">Everything synced</string>
+    <string name="sync_card_problem">Finished with problems. Check the connection and Drive sign-in.</string>
+    <string name="sync_card_changes">New: %1$d · removed: %2$d · failed: %3$d</string>
+    <string name="sync_card_stored">On this phone: %1$d videos, %2$d pictures</string>
+    <string name="sync_card_space">Using %1$s · %2$s free</string>
+    <string name="updates_background">Downloads in the background. If the connection drops, it continues where it stopped.</string>
+    <string name="update_err_paused">Download interrupted. It will continue where it stopped.</string>
 </resources>

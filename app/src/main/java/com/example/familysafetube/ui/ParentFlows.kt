@@ -2,6 +2,13 @@ package com.example.familysafetube.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -271,8 +278,24 @@ fun ParentGate(onSuccess: () -> Unit, onDismiss: () -> Unit) {
 // ═════════════════════════════════════════════════════════════════════════════
 // Settings
 // ═════════════════════════════════════════════════════════════════════════════
+/** The pages behind the Settings menu. */
+enum class SettingsPage(val icon: String, val titleRes: Int) {
+    TIME("⏱", R.string.settings_page_time),
+    HOME("🏠", R.string.settings_page_home),
+    QUIZ("🧩", R.string.settings_page_quiz),
+    DRIVE("☁️", R.string.settings_page_drive),
+    SECURITY("🔐", R.string.settings_page_security),
+    APP("🛠", R.string.settings_page_app)
+}
+
+/**
+ * [page] is null on the menu. All values live here, so moving between pages keeps unsaved changes, and one Save
+ * button stores everything.
+ */
 @Composable
 fun SettingsDialog(
+    page: SettingsPage?,
+    onPage: (SettingsPage?) -> Unit,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onPin: () -> Unit,
@@ -297,6 +320,11 @@ fun SettingsDialog(
     var wifiOnly by remember { mutableStateOf(st.getOr(Keys.SYNC_WIFI_ONLY, false)) }
     var voice by remember { mutableStateOf(st.getOr(Keys.VOICE_OVER, true)) }
     var autoplay by remember { mutableStateOf(st.getOr(Keys.AUTOPLAY_NEXT, false)) }
+    var shuffle by remember { mutableStateOf(st.getOr(Keys.SHUFFLE_OFFLINE, true)) }
+    var picker by remember { mutableStateOf(st.getOr(Keys.VIDEO_PICKER, true)) }
+    var cardYoutube by remember { mutableStateOf(st.getOr(Keys.CARD_YOUTUBE, false)) }
+    var cardVideos by remember { mutableStateOf(st.getOr(Keys.CARD_VIDEOS, true)) }
+    var cardImages by remember { mutableStateOf(st.getOr(Keys.CARD_IMAGES, true)) }
     var phoneLock by remember { mutableStateOf(st.getOr(Keys.PHONE_LOCK, true)) }
     var phoneBioOnly by remember { mutableStateOf(st.getOr(Keys.PHONE_LOCK_BIO_ONLY, false)) }
     val phoneAvailable = remember { PhoneLock.isAvailable(ctx, false) }
@@ -342,6 +370,8 @@ fun SettingsDialog(
                     FormError.WEEKEND_DAYS    -> R.string.err_weekend_days
                 }
                 Toast.makeText(ctx, ctx.getString(msg), Toast.LENGTH_SHORT).show()
+                // show the page that holds the value to correct
+                onPage(if (result.error == FormError.SYNC_TIME) SettingsPage.DRIVE else SettingsPage.TIME)
             }
             is FormResult.Ok -> {
                 val v = result.settings
@@ -356,6 +386,11 @@ fun SettingsDialog(
                     p[Keys.catLimit(Policy.CAT_IMAGES)] = v.imagesLimit
                     p[Keys.SYNC_TIME] = v.syncTime
                     p[Keys.AUTOPLAY_NEXT] = autoplay
+                    p[Keys.SHUFFLE_OFFLINE] = shuffle
+                    p[Keys.VIDEO_PICKER] = picker
+                    p[Keys.CARD_YOUTUBE] = cardYoutube
+                    p[Keys.CARD_VIDEOS] = cardVideos
+                    p[Keys.CARD_IMAGES] = cardImages
                     p[Keys.PHONE_LOCK] = phoneLock
                     p[Keys.PHONE_LOCK_BIO_ONLY] = phoneBioOnly
                     p[Keys.WEEKEND_ENABLED] = v.weekendEnabled
@@ -381,7 +416,11 @@ fun SettingsDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        // Back (or a tap outside) on a page returns to the menu first.
+        onDismissRequest = { if (page != null) onPage(null) else onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.94f).heightIn(max = 640.dp),
             shape = MaterialTheme.shapes.large,
@@ -389,264 +428,307 @@ fun SettingsDialog(
         ) {
             Column(Modifier.padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppLogo(Modifier.size(36.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.settings_title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (page == null) {
+                        AppLogo(Modifier.size(36.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(R.string.settings_title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        TextButton(onClick = { onPage(null) }) { Text(stringResource(R.string.action_back)) }
+                        Text(
+                            page.icon + "  " + stringResource(page.titleRes),
+                            fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
 
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    SectionTitle(R.string.settings_limit_label)
-                    Field(limit, { limit = it }, R.string.settings_limit_hint, numeric = true)
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        for (m in LIMIT_PRESETS) {
-                            FilterChip(
-                                selected = limit == m.toString(),
-                                onClick = { limit = m.toString() },
-                                label = { Text(stringResource(R.string.chip_minutes, m)) }
-                            )
-                        }
-                    }
-
-                    SectionTitle(R.string.settings_bed_start)
-                    Field(bedStart, { bedStart = it }, R.string.settings_time_hint)
-                    SectionTitle(R.string.settings_bed_end)
-                    Field(bedEnd, { bedEnd = it }, R.string.settings_time_hint)
-
-                    SectionTitle(R.string.settings_cat_label)
-                    Field(yt, { yt = it }, R.string.settings_limit_youtube, numeric = true)
-                    Spacer(Modifier.height(8.dp))
-                    Field(vid, { vid = it }, R.string.settings_limit_videos, numeric = true)
-                    Spacer(Modifier.height(8.dp))
-                    Field(img, { img = it }, R.string.settings_limit_images, numeric = true)
-
-                    SectionTitle(R.string.settings_drive_label)
-                    Text(
-                        if (driveAccount.isBlank()) stringResource(R.string.drive_not_signed_in)
-                        else stringResource(R.string.drive_account, driveAccount),
-                        fontSize = 14.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    if (driveAccount.isBlank()) {
-                        Button(
-                            enabled = !driveBusy,
-                            onClick = {
-                                driveBusy = true
-                                drive.driveSignIn { msg ->
-                                    driveBusy = false
-                                    driveAccount = DriveAuth.accountEmail()
-                                    driveStatus = msg
+                val scroll = remember(page) { ScrollState(0) }       // every page starts at its top
+                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                    when (page) {
+                        null -> {
+                            for (item in SettingsPage.values()) {
+                                val summary = when (item) {
+                                    SettingsPage.TIME -> stringResource(
+                                        R.string.settings_sum_time, limit, "\u2066$bedStart–$bedEnd\u2069"
+                                    )
+                                    SettingsPage.HOME -> stringResource(R.string.settings_sum_home)
+                                    SettingsPage.QUIZ -> stringResource(R.string.settings_sum_quiz)
+                                    SettingsPage.DRIVE -> driveAccount.ifBlank { stringResource(R.string.drive_not_signed_in) }
+                                    SettingsPage.SECURITY -> stringResource(R.string.settings_sum_security)
+                                    SettingsPage.APP -> stringResource(R.string.settings_sum_app)
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.drive_sign_in)) }
-                    } else {
-                        OutlinedButton(
-                            enabled = !driveBusy,
-                            onClick = {
-                                driveBusy = true
-                                driveStatus = ctx.getString(R.string.drive_working)
-                                drive.driveCheck(false) { msg -> driveBusy = false; driveStatus = msg }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.drive_check)) }
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(
-                            enabled = !driveBusy,
-                            onClick = {
-                                driveBusy = true
-                                driveStatus = ctx.getString(R.string.drive_working)
-                                drive.driveCheck(true) { msg -> driveBusy = false; driveStatus = msg }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.drive_create)) }
-                        Spacer(Modifier.height(6.dp))
-                        TextButton(
-                            enabled = !driveBusy,
-                            onClick = {
-                                drive.driveSignOut {
-                                    driveAccount = ""
-                                    driveStatus = ctx.getString(R.string.drive_signed_out_msg)
-                                }
+                                MenuRow(item.icon, stringResource(item.titleRes), summary) { onPage(item) }
                             }
-                        ) { Text(stringResource(R.string.drive_sign_out)) }
-                    }
-                    if (driveStatus.isNotBlank()) {
-                        Text(driveStatus, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-                    }
-                    Text(
-                        stringResource(R.string.drive_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                            MenuRow("📊", stringResource(R.string.settings_page_dashboard), stringResource(R.string.settings_sum_dashboard), onDashboard)
+                        }
 
-                    RemovedFoldersSection()
-
-                    SectionTitle(R.string.settings_sync_time)
-                    Field(syncTime, { syncTime = it }, R.string.settings_time_hint)
-
-                    SectionTitle(R.string.settings_options)
-                    CheckRow(wifiOnly, { wifiOnly = it }, R.string.settings_wifi_only)
-                    CheckRow(voice, { voice = it }, R.string.settings_voice)
-                    CheckRow(autoplay, { autoplay = it }, R.string.settings_autoplay)
-
-                    SectionTitle(R.string.settings_weekend_enable)
-                    CheckRow(weekendOn, { weekendOn = it }, R.string.settings_weekend_enable)
-                    if (weekendOn) {
-                        SectionTitle(R.string.settings_weekend_days)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            java.time.DayOfWeek.values().forEach { day ->
+                        SettingsPage.TIME -> {
+                        SectionTitle(R.string.settings_limit_label)
+                        Field(limit, { limit = it }, R.string.settings_limit_hint, numeric = true)
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            for (m in LIMIT_PRESETS) {
                                 FilterChip(
-                                    selected = day in wDays,
-                                    onClick = { wDays = if (day in wDays) wDays - day else wDays + day },
-                                    label = { Text(day.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())) }
+                                    selected = limit == m.toString(),
+                                    onClick = { limit = m.toString() },
+                                    label = { Text(stringResource(R.string.chip_minutes, m)) }
                                 )
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Field(wLimit, { wLimit = it }, R.string.settings_weekend_limit, numeric = true)
-                        Spacer(Modifier.height(8.dp))
-                        Field(wBedStart, { wBedStart = it }, R.string.settings_weekend_bed_start)
-                        Spacer(Modifier.height(8.dp))
-                        Field(wBedEnd, { wBedEnd = it }, R.string.settings_weekend_bed_end)
-                    }
 
-                    SectionTitle(R.string.settings_remote_label)
-                    CheckRow(remoteOn, { remoteOn = it }, R.string.settings_remote_enable)
-                    val remoteTs = st.getOr(Keys.REMOTE_LAST_TS, 0L)
-                    val remoteText = when {
-                        remoteTs == 0L -> stringResource(R.string.settings_remote_none)
-                        else -> {
-                            val whenText = java.text.DateFormat.getDateTimeInstance(
-                                java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
-                            ).format(java.util.Date(remoteTs))
-                            if (st.getOr(Keys.REMOTE_LAST_OK, false)) stringResource(R.string.settings_remote_ok, whenText)
-                            else stringResource(R.string.settings_remote_bad, whenText)
-                        }
-                    }
-                    Text(remoteText, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        SectionTitle(R.string.settings_bed_start)
+                        Field(bedStart, { bedStart = it }, R.string.settings_time_hint)
+                        SectionTitle(R.string.settings_bed_end)
+                        Field(bedEnd, { bedEnd = it }, R.string.settings_time_hint)
 
-                    SectionTitle(R.string.settings_quiz_label)
-                    CheckRow(quizOn, { quizOn = it }, R.string.settings_quiz_enable)
-                    CheckRow(quizSoundOnly, { quizSoundOnly = it }, R.string.settings_quiz_sound_only)
-                    CheckRow(quizPhonics, { quizPhonics = it }, R.string.settings_quiz_phonics)
-                    CheckRow(matchOn, { matchOn = it }, R.string.settings_match_enable)
-                    SectionTitle(R.string.settings_quiz_language)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = quizLang == QuizLang.AR,
-                            onClick = { quizLang = QuizLang.AR },
-                            label = { Text(stringResource(R.string.lang_arabic)) }
-                        )
-                        FilterChip(
-                            selected = quizLang == QuizLang.EN,
-                            onClick = { quizLang = QuizLang.EN },
-                            label = { Text(stringResource(R.string.lang_english)) }
-                        )
-                    }
-                    SectionTitle(R.string.settings_quiz_level)
-                    for ((level, label) in listOf(
-                        QuizLevel.BABY to R.string.level_baby,
-                        QuizLevel.TODDLER to R.string.level_toddler,
-                        QuizLevel.OLDER to R.string.level_older
-                    )) {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { quizLevel = level },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = quizLevel == level, onClick = { quizLevel = level })
-                            Text(stringResource(label), modifier = Modifier.weight(1f))
+                        SectionTitle(R.string.settings_cat_label)
+                        Field(yt, { yt = it }, R.string.settings_limit_youtube, numeric = true)
+                        Spacer(Modifier.height(8.dp))
+                        Field(vid, { vid = it }, R.string.settings_limit_videos, numeric = true)
+                        Spacer(Modifier.height(8.dp))
+                        Field(img, { img = it }, R.string.settings_limit_images, numeric = true)
+                        SectionTitle(R.string.settings_weekend_title)
+                        CheckRow(weekendOn, { weekendOn = it }, R.string.settings_weekend_enable)
+                        if (weekendOn) {
+                            SectionTitle(R.string.settings_weekend_days)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                java.time.DayOfWeek.values().forEach { day ->
+                                    FilterChip(
+                                        selected = day in wDays,
+                                        onClick = { wDays = if (day in wDays) wDays - day else wDays + day },
+                                        label = { Text(day.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())) }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Field(wLimit, { wLimit = it }, R.string.settings_weekend_limit, numeric = true)
+                            Spacer(Modifier.height(8.dp))
+                            Field(wBedStart, { wBedStart = it }, R.string.settings_weekend_bed_start)
+                            Spacer(Modifier.height(8.dp))
+                            Field(wBedEnd, { wBedEnd = it }, R.string.settings_weekend_bed_end)
                         }
-                    }
-                    SectionTitle(R.string.settings_quiz_rounds)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (n in RoundLimit.CHOICES) {
+                        }
+
+                        SettingsPage.HOME -> {
+                            SectionTitle(R.string.settings_cards_title)
+                            SwitchRow(cardYoutube, { cardYoutube = it }, R.string.mode_youtube)
+                            SwitchRow(cardVideos, { cardVideos = it }, R.string.mode_offline)
+                            SwitchRow(cardImages, { cardImages = it }, R.string.mode_images)
+                            SwitchRow(quizOn, { quizOn = it }, R.string.mode_quiz)
+                            SwitchRow(matchOn, { matchOn = it }, R.string.mode_match)
+
+                            SectionTitle(R.string.settings_videos_title)
+                            SwitchRow(shuffle, { shuffle = it }, R.string.settings_shuffle)
+                            SwitchRow(picker, { picker = it }, R.string.settings_picker)
+                            SwitchRow(autoplay, { autoplay = it }, R.string.settings_autoplay)
+
+                            SectionTitle(R.string.settings_pictures_title)
+                            SwitchRow(voice, { voice = it }, R.string.settings_voice)
+                        }
+
+                        SettingsPage.QUIZ -> {
+                        SectionTitle(R.string.settings_quiz_label)
+                        CheckRow(quizSoundOnly, { quizSoundOnly = it }, R.string.settings_quiz_sound_only)
+                        CheckRow(quizPhonics, { quizPhonics = it }, R.string.settings_quiz_phonics)
+                        SectionTitle(R.string.settings_quiz_language)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
-                                selected = quizRounds == n,
-                                onClick = { quizRounds = n },
-                                label = { Text(if (n == 0) stringResource(R.string.settings_quiz_rounds_none) else n.toString()) }
+                                selected = quizLang == QuizLang.AR,
+                                onClick = { quizLang = QuizLang.AR },
+                                label = { Text(stringResource(R.string.lang_arabic)) }
+                            )
+                            FilterChip(
+                                selected = quizLang == QuizLang.EN,
+                                onClick = { quizLang = QuizLang.EN },
+                                label = { Text(stringResource(R.string.lang_english)) }
                             )
                         }
-                    }
-                    CelebrationSection(
-                        config = celebration,
-                        onChange = { celebration = it },
-                        lang = quizLang,
-                        praise = remember { QuizRepository.praise() },
-                        onHear = { id ->
-                            val shown = if (celebration.useName) CelebrationSettings.cleanName(celebration.name) else ""
-                            val style = celebration.style.clamped()
-                            celebrationAudio.play(listOf(
-                                AudioStep.Tts(CelebrationPhrases.text(quizLang, id, shown, celebration.diacritics, celebration.gender), quizLang, style.pitch, style.rate)
-                            ))
-                        },
-                        ttsAvailable = celebrationAudio.isTtsAvailable(quizLang),
-                        onOpenVoiceSettings = { openVoiceSettings(ctx) },
-                        onTest = { event ->
-                            // plays what the form shows right now, even before it is saved
-                            celebrationAudio.play(
-                                CelebrationPlan.build(
-                                    celebration, event, quizLang,
-                                    QuizRepository.praise().clipsFor(event.praiseEvent), null, null
-                                ).steps
-                            )
+                        SectionTitle(R.string.settings_quiz_level)
+                        for ((level, label) in listOf(
+                            QuizLevel.BABY to R.string.level_baby,
+                            QuizLevel.TODDLER to R.string.level_toddler,
+                            QuizLevel.OLDER to R.string.level_older
+                        )) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { quizLevel = level },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(selected = quizLevel == level, onClick = { quizLevel = level })
+                                Text(stringResource(label), modifier = Modifier.weight(1f))
+                            }
                         }
-                    )
-                    SectionTitle(R.string.settings_quiz_decks)
-                    for ((deck, label) in listOf(
-                        DeckId.AR_LETTERS to R.string.deck_arletters,
-                        DeckId.EN_LETTERS to R.string.deck_enletters,
-                        DeckId.NUMBERS to R.string.deck_numbers,
-                        DeckId.COUNTING to R.string.deck_counting
-                    )) {
-                        CheckRow(
-                            checked = deck in quizDecks,
-                            onChange = { on -> quizDecks = if (on) quizDecks + deck else quizDecks - deck },
-                            labelRes = label
+                        SectionTitle(R.string.settings_quiz_rounds)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (n in RoundLimit.CHOICES) {
+                                FilterChip(
+                                    selected = quizRounds == n,
+                                    onClick = { quizRounds = n },
+                                    label = { Text(if (n == 0) stringResource(R.string.settings_quiz_rounds_none) else n.toString()) }
+                                )
+                            }
+                        }
+                        CelebrationSection(
+                            config = celebration,
+                            onChange = { celebration = it },
+                            lang = quizLang,
+                            praise = remember { QuizRepository.praise() },
+                            onHear = { id ->
+                                val shown = if (celebration.useName) CelebrationSettings.cleanName(celebration.name) else ""
+                                val style = celebration.style.clamped()
+                                celebrationAudio.play(listOf(
+                                    AudioStep.Tts(CelebrationPhrases.text(quizLang, id, shown, celebration.diacritics, celebration.gender), quizLang, style.pitch, style.rate)
+                                ))
+                            },
+                            ttsAvailable = celebrationAudio.isTtsAvailable(quizLang),
+                            onOpenVoiceSettings = { openVoiceSettings(ctx) },
+                            onTest = { event ->
+                                // plays what the form shows right now, even before it is saved
+                                celebrationAudio.play(
+                                    CelebrationPlan.build(
+                                        celebration, event, quizLang,
+                                        QuizRepository.praise().clipsFor(event.praiseEvent), null, null
+                                    ).steps
+                                )
+                            }
                         )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onQuizEditor, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.settings_quiz_edit))
-                    }
+                        SectionTitle(R.string.settings_quiz_decks)
+                        for ((deck, label) in listOf(
+                            DeckId.AR_LETTERS to R.string.deck_arletters,
+                            DeckId.EN_LETTERS to R.string.deck_enletters,
+                            DeckId.NUMBERS to R.string.deck_numbers,
+                            DeckId.COUNTING to R.string.deck_counting
+                        )) {
+                            CheckRow(
+                                checked = deck in quizDecks,
+                                onChange = { on -> quizDecks = if (on) quizDecks + deck else quizDecks - deck },
+                                labelRes = label
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = onQuizEditor, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.settings_quiz_edit))
+                        }
+                        }
 
-                    SectionTitle(R.string.settings_phone_label)
-                    CheckRow(phoneLock, { phoneLock = it }, R.string.settings_phone_use)
-                    if (phoneLock) CheckRow(phoneBioOnly, { phoneBioOnly = it }, R.string.settings_phone_bio_only)
-                    val phoneHint = when {
-                        !phoneAvailable -> R.string.settings_phone_unavailable
-                        phoneLock && phoneBioOnly && !phoneBioAvailable -> R.string.settings_phone_no_bio
-                        else -> null
-                    }
-                    if (phoneHint != null) {
+                        SettingsPage.DRIVE -> {
+                            SyncStatusCard()
+                        SectionTitle(R.string.settings_drive_label)
                         Text(
-                            stringResource(phoneHint),
+                            if (driveAccount.isBlank()) stringResource(R.string.drive_not_signed_in)
+                            else stringResource(R.string.drive_account, driveAccount),
+                            fontSize = 14.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        if (driveAccount.isBlank()) {
+                            Button(
+                                enabled = !driveBusy,
+                                onClick = {
+                                    driveBusy = true
+                                    drive.driveSignIn { msg ->
+                                        driveBusy = false
+                                        driveAccount = DriveAuth.accountEmail()
+                                        driveStatus = msg
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.drive_sign_in)) }
+                        } else {
+                            OutlinedButton(
+                                enabled = !driveBusy,
+                                onClick = {
+                                    driveBusy = true
+                                    driveStatus = ctx.getString(R.string.drive_working)
+                                    drive.driveCheck(false) { msg -> driveBusy = false; driveStatus = msg }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.drive_check)) }
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(
+                                enabled = !driveBusy,
+                                onClick = {
+                                    driveBusy = true
+                                    driveStatus = ctx.getString(R.string.drive_working)
+                                    drive.driveCheck(true) { msg -> driveBusy = false; driveStatus = msg }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.drive_create)) }
+                            Spacer(Modifier.height(6.dp))
+                            TextButton(
+                                enabled = !driveBusy,
+                                onClick = {
+                                    drive.driveSignOut {
+                                        driveAccount = ""
+                                        driveStatus = ctx.getString(R.string.drive_signed_out_msg)
+                                    }
+                                }
+                            ) { Text(stringResource(R.string.drive_sign_out)) }
+                        }
+                        if (driveStatus.isNotBlank()) {
+                            Text(driveStatus, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                        }
+                        Text(
+                            stringResource(R.string.drive_hint),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(top = 4.dp)
                         )
-                    }
 
-                    SectionTitle(R.string.settings_pin_label)
-                    OutlinedButton(onClick = onPin, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (PinStore.hasPin(ctx)) R.string.settings_pin_change else R.string.settings_pin_set))
-                    }
+                        RemovedFoldersSection()
+                        SectionTitle(R.string.settings_sync_time)
+                        Field(syncTime, { syncTime = it }, R.string.settings_time_hint)
+                            SwitchRow(wifiOnly, { wifiOnly = it }, R.string.settings_wifi_only)
+                        SectionTitle(R.string.settings_remote_label)
+                        CheckRow(remoteOn, { remoteOn = it }, R.string.settings_remote_enable)
+                        val remoteTs = st.getOr(Keys.REMOTE_LAST_TS, 0L)
+                        val remoteText = when {
+                            remoteTs == 0L -> stringResource(R.string.settings_remote_none)
+                            else -> {
+                                val whenText = java.text.DateFormat.getDateTimeInstance(
+                                    java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
+                                ).format(java.util.Date(remoteTs))
+                                if (st.getOr(Keys.REMOTE_LAST_OK, false)) stringResource(R.string.settings_remote_ok, whenText)
+                                else stringResource(R.string.settings_remote_bad, whenText)
+                            }
+                        }
+                        Text(remoteText, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        }
 
-                    SectionTitle(R.string.settings_actions)
-                    OutlinedButton(onClick = onClearStorage, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.settings_clear_storage))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onDashboard, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.settings_view_dashboard))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onUpdates, modifier = Modifier.fillMaxWidth()) {
-                        Text("⬇️  " + stringResource(R.string.updates_title))
+                        SettingsPage.SECURITY -> {
+                        SectionTitle(R.string.settings_phone_label)
+                        CheckRow(phoneLock, { phoneLock = it }, R.string.settings_phone_use)
+                        if (phoneLock) CheckRow(phoneBioOnly, { phoneBioOnly = it }, R.string.settings_phone_bio_only)
+                        val phoneHint = when {
+                            !phoneAvailable -> R.string.settings_phone_unavailable
+                            phoneLock && phoneBioOnly && !phoneBioAvailable -> R.string.settings_phone_no_bio
+                            else -> null
+                        }
+                        if (phoneHint != null) {
+                            Text(
+                                stringResource(phoneHint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+
+                        SectionTitle(R.string.settings_pin_label)
+                        OutlinedButton(onClick = onPin, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(if (PinStore.hasPin(ctx)) R.string.settings_pin_change else R.string.settings_pin_set))
+                        }
+                        }
+
+                        SettingsPage.APP -> {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = onUpdates, modifier = Modifier.fillMaxWidth()) {
+                                Text("⬇️  " + stringResource(R.string.updates_title))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = onClearStorage, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.settings_clear_storage))
+                            }
+                        }
                     }
                 }
 
@@ -661,12 +743,50 @@ fun SettingsDialog(
 }
 
 @Composable
+private fun MenuRow(icon: String, title: String, summary: String, onClick: () -> Unit) {
+    val chevron = if (LocalLayoutDirection.current == LayoutDirection.Rtl) "‹" else "›"
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    ) {
+        Row(
+            Modifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(icon, fontSize = 22.sp, modifier = Modifier.clearAndSetSemantics { })
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(summary, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+            Text(chevron, fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics { })
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(checked: Boolean, onChange: (Boolean) -> Unit, labelRes: Int) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(stringResource(labelRes), modifier = Modifier.weight(1f).padding(end = 12.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
 private fun SectionTitle(res: Int) {
     Text(
         stringResource(res),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 12.sp,
-        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
+        color = MaterialTheme.colorScheme.primary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
     )
 }
 

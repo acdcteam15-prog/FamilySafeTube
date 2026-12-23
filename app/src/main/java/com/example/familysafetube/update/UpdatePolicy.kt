@@ -38,6 +38,23 @@ object UpdatePolicy {
     /** Only https downloads are accepted. */
     fun isSecureUrl(url: String): Boolean = url.startsWith("https://")
 
+    /** How a download answer is used when part of the file is already on the phone. */
+    enum class Resume { APPEND, RESTART, COMPLETE, FAIL }
+
+    /**
+     * [have] bytes are on the phone and were asked to be skipped. 206 continues only if the server starts exactly there;
+     * 200 means it ignored the request and sends everything; 416 means there is nothing after [have].
+     */
+    fun resume(code: Int, contentRange: String?, have: Long, expectedSize: Long): Resume = when {
+        code == 206 -> if (contentRange?.startsWith("bytes $have-") == true) Resume.APPEND else Resume.RESTART
+        code == 200 -> Resume.RESTART
+        code == 416 -> if (expectedSize > 0 && have == expectedSize) Resume.COMPLETE else Resume.RESTART
+        else -> Resume.FAIL
+    }
+
+    /** Failed background attempts before giving up until the next check (the partial file is kept). */
+    const val MAX_DOWNLOAD_ATTEMPTS = 6
+
     /** A token is trimmed; a blank one means "public repository". */
     fun cleanToken(raw: String): String = raw.trim()
 }

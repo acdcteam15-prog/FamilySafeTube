@@ -1,4 +1,4 @@
-# FamilySafeTube — changelog (phases 1–22)
+# FamilySafeTube — changelog (phases 1–23)
 
 Details per phase are in `docs/changes/`.
 
@@ -26,6 +26,7 @@ Details per phase are in `docs/changes/`.
 | 20 | Phone lock for parents, easier maths, timed lock | The parent check (Settings, unlock, reset timer, updates) uses the phone's own lock: face, fingerprint or screen lock (optionally face / fingerprint only); the maths fallback is now one easy step ("7 + 5", "14 − 6") with an "Another question" button; "Lock now" can lock for 15 / 30 / 60 minutes and opens by itself; quick-pick buttons for the daily limit |
 | 21 | Arabic celebration with tashkeel | The phone voice now says the Arabic praise phrases with their vowel marks (أَحْسَنْتَ, بَرَافُو ...) so they are pronounced correctly; a switch in Settings > Celebration, a Boy / Girl choice for the Arabic wording, a Hear button beside every phrase, a tip for typing the child's name with marks, and a warning with a shortcut when the phone has no voice for the language |
 | 22 | New picture categories from Drive folders | Any folder you add inside Offline/Images is now a category, named like the folder, listed alphabetically (Other last) with its picture count, and its pictures are used by the quiz and the matching game. If you delete a folder in Drive the phone does not delete its pictures: Settings asks, per folder, to remove them or keep them |
+| 23 | Simpler Settings, shuffle, video picker | Settings is a short menu of pages; offline videos shuffle (on by default); choose a video from pictures; every home card can be shown or hidden (YouTube hidden by default); sync status card; update downloads run in the background and resume where they stopped |
 
 Tests: 86 JVM unit tests (time rules, schedule, PIN, lockout, navigation policy, usage repository, settings form,
 remote settings, JSON parser, quiz rules, wind-down).

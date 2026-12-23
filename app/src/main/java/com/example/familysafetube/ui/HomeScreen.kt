@@ -135,29 +135,45 @@ private fun Modes(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionLabel(stringResource(R.string.home_content_modes))
-        ModeCard(
-            emoji = "▶",
-            title = stringResource(R.string.mode_youtube),
-            subtitle = if (state.youtubeCount > 0) stringResource(R.string.youtube_ready, state.youtubeCount)
-                       else stringResource(R.string.youtube_none),
-            brush = Brand.YoutubeBrush,
-            onClick = onYoutube
-        )
-        ModeCard(
-            emoji = "📁",
-            title = stringResource(R.string.mode_offline),
-            subtitle = if (state.offlineCount > 0) stringResource(R.string.offline_ready, state.offlineCount)
-                       else stringResource(R.string.offline_none),
-            brush = Brand.OfflineBrush,
-            onClick = onOffline
-        )
-        ModeCard(
-            emoji = "🖼️",
-            title = stringResource(R.string.mode_images),
-            subtitle = stringResource(R.string.images_count, state.imagesCount),
-            brush = Brand.ImagesBrush,
-            onClick = onImages
-        )
+        if (!state.youtubeVisible && !state.videosVisible && !state.imagesVisible &&
+            state.quiz == QuizState.HIDDEN && !state.matchVisible
+        ) {
+            Text(
+                stringResource(R.string.home_no_cards),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+        if (state.youtubeVisible) {
+            ModeCard(
+                emoji = "▶",
+                title = stringResource(R.string.mode_youtube),
+                subtitle = if (state.youtubeCount > 0) stringResource(R.string.youtube_ready, state.youtubeCount)
+                           else stringResource(R.string.youtube_none),
+                brush = Brand.YoutubeBrush,
+                onClick = onYoutube
+            )
+        }
+        if (state.videosVisible) {
+            ModeCard(
+                emoji = "📁",
+                title = stringResource(R.string.mode_offline),
+                subtitle = if (state.offlineCount > 0) stringResource(R.string.offline_ready, state.offlineCount)
+                           else stringResource(R.string.offline_none),
+                brush = Brand.OfflineBrush,
+                onClick = onOffline
+            )
+        }
+        if (state.imagesVisible) {
+            ModeCard(
+                emoji = "🖼️",
+                title = stringResource(R.string.mode_images),
+                subtitle = stringResource(R.string.images_count, state.imagesCount),
+                brush = Brand.ImagesBrush,
+                onClick = onImages
+            )
+        }
         if (state.quiz != QuizState.HIDDEN) {
             ModeCard(
                 emoji = "🧩",

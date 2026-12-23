@@ -19,6 +19,10 @@ import com.example.familysafetube.getOr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,10 +30,12 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -39,7 +45,8 @@ sealed interface UpdateState {
     /** [fraction] is 0..1, or -1 when the size isn't known. */
     data class Downloading(val info: ReleaseInfo, val fraction: Float) : UpdateState
     data class Ready(val info: ReleaseInfo, val file: File) : UpdateState
-    data class Failed(val message: String) : UpdateState
+    /** [retryable]: the connection broke, and trying again continues the same file. */
+    data class Failed(val message: String, val retryable: Boolean = false) : UpdateState
 }
 
 /** The HTTP client the updater uses (kept apart from the Drive-sync client: different timeouts, no cookies). */
@@ -100,6 +107,8 @@ class UpdateRepository(
 
     private val updateDir get() = File(context.cacheDir, "updates").apply { mkdirs() }
     private val apkFile get() = File(updateDir, "FamilySafeTube.apk")
+    private fun partFile(build: Int) = File(updateDir, "FamilySafeTube-$build.part.apk")
+    private val downloadLock = Mutex()
 
     private fun request(url: String, token: String, accept: String): Request = Request.Builder()
         .url(url)
@@ -136,7 +145,11 @@ class UpdateRepository(
 
     /** For buttons: start a check / download without waiting for it. */
     fun checkAsync() { scope.launch { check() } }
-    fun downloadAsync(info: ReleaseInfo) { scope.launch { download(info) } }
+    /** Downloads in the background with WorkManager, so it survives the app being closed and resumes after a break. */
+    fun downloadAsync(info: ReleaseInfo) {
+        _state.value = UpdateState.Downloading(info, -1f)
+        UpdateDownloadWorker.enqueue(context, info)
+    }
 
     private fun archiveInfo(file: File) = runCatching { context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
 
@@ -156,61 +169,120 @@ class UpdateRepository(
         }
     }
 
-    /** Downloads the APK of [info], checks its hash and identity, and returns it as [UpdateState.Ready]. */
-    suspend fun download(info: ReleaseInfo): UpdateState = withContext(Dispatchers.IO) {
-        val authToken = token
-        _state.value = UpdateState.Downloading(info, if (info.sizeBytes > 0) 0f else -1f)
-        val outcome = runCatching {
-            val file = apkFile.also { it.delete() }
-            // Private repositories need the API address with the token; public ones use the plain link.
-            val url = if (authToken.isNotBlank() && info.apkApiUrl != null) info.apkApiUrl else info.apkUrl
-            if (!UpdatePolicy.isSecureUrl(url)) throw IOException(text(R.string.update_err_not_https))
+    /**
+     * Downloads the APK of [info], checks its hash and identity, and returns it as [UpdateState.Ready].
+     * What was already received stays in a ".part.apk" file, so the next attempt only fetches the rest.
+     */
+    suspend fun download(info: ReleaseInfo): UpdateState = downloadLock.withLock {
+        withContext(Dispatchers.IO) {
+            val current = _state.value
+            if (current is UpdateState.Ready && current.info.build == info.build && current.file.exists()) return@withContext current
+            val authToken = token
+            _state.value = UpdateState.Downloading(info, if (info.sizeBytes > 0) 0f else -1f)
+            val next = try {
+                val part = partFile(info.build)
+                // Partial files of older builds are useless now.
+                updateDir.listFiles()?.filter { it.name.endsWith(".part.apk") && it != part }?.forEach { it.delete() }
+                fetchInto(part, info, authToken)
+                UpdateState.Ready(info, verify(part, info, authToken))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: PermanentFailure) {
+                UpdateState.Failed(e.message ?: text(R.string.update_err_failed))
+            } catch (e: IOException) {
+                UpdateState.Failed(text(R.string.update_err_paused), retryable = true)
+            } catch (e: Exception) {
+                UpdateState.Failed(e.message ?: text(R.string.update_err_failed))
+            }
+            _state.value = next
+            next
+        }
+    }
 
-            val digest = MessageDigest.getInstance("SHA-256")
-            client.newCall(request(url, authToken, "application/octet-stream")).execute().use { r ->
-                if (!r.isSuccessful) throw IOException(text(R.string.update_err_download_http, r.code))
-                val total = r.body.contentLength().takeIf { it > 0 } ?: info.sizeBytes
-                var done = 0L
-                var lastEmit = 0L
-                r.body.byteStream().use { input ->
-                    file.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            digest.update(buf, 0, n)
-                            done += n
-                            val now = System.currentTimeMillis()
-                            if (now - lastEmit > 200) {
-                                lastEmit = now
-                                _state.value = UpdateState.Downloading(info, if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else -1f)
+    /** Trying again would not help (wrong file, refused by GitHub). */
+    private class PermanentFailure(message: String) : Exception(message)
+
+    private suspend fun fetchInto(part: File, info: ReleaseInfo, authToken: String) {
+        // Private repositories need the API address with the token; public ones use the plain link.
+        val url = if (authToken.isNotBlank() && info.apkApiUrl != null) info.apkApiUrl else info.apkUrl
+        if (!UpdatePolicy.isSecureUrl(url)) throw PermanentFailure(text(R.string.update_err_not_https))
+
+        repeat(2) {
+            val have = if (part.exists()) part.length() else 0L
+            val request = request(url, authToken, "application/octet-stream").newBuilder()
+                .apply { if (have > 0) header("Range", "bytes=$have-") }
+                .build()
+            client.newCall(request).execute().use { r ->
+                val action = UpdatePolicy.resume(r.code, r.header("Content-Range"), have, info.sizeBytes)
+                when {
+                    action == UpdatePolicy.Resume.COMPLETE -> return
+                    action == UpdatePolicy.Resume.FAIL -> {
+                        val message = text(R.string.update_err_download_http, r.code)
+                        if (r.code >= 500 || r.code == 429) throw IOException(message)
+                        throw PermanentFailure(message)
+                    }
+                    // The server sent something that cannot be joined to what we have: start again from zero.
+                    action == UpdatePolicy.Resume.RESTART && r.code != 200 -> part.delete()
+                    else -> {
+                        val append = action == UpdatePolicy.Resume.APPEND
+                        var done = if (append) have else 0L
+                        val length = r.body.contentLength()
+                        val total = if (info.sizeBytes > 0) info.sizeBytes else if (length > 0) done + length else 0L
+                        var lastEmit = 0L
+                        r.body.byteStream().use { input ->
+                            FileOutputStream(part, append).use { out ->
+                                val buf = ByteArray(64 * 1024)
+                                while (true) {
+                                    currentCoroutineContext().ensureActive()
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    done += n
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastEmit > 200) {
+                                        lastEmit = now
+                                        _state.value = UpdateState.Downloading(info, if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else -1f)
+                                    }
+                                }
                             }
                         }
+                        if (total > 0 && done < total) throw IOException("incomplete download")
+                        return
                     }
                 }
             }
-
-            // Integrity: compare with the published checksum when there is one.
-            val expected = fetchChecksum(info, authToken)
-            val actual = digest.digest().joinToString("") { String.format(Locale.ROOT, "%02x", it) }
-            if (expected != null && !expected.equals(actual, ignoreCase = true)) {
-                file.delete()
-                throw IOException(text(R.string.update_err_checksum))
-            }
-
-            // Identity: it must be this app, at the build the release promised.
-            val archive = archiveInfo(file) ?: run { file.delete(); throw IOException(text(R.string.update_err_invalid)) }
-            if (archive.packageName != context.packageName) { file.delete(); throw IOException(text(R.string.update_err_other_app)) }
-            if (PackageInfoCompat.getLongVersionCode(archive) != info.build.toLong()) { file.delete(); throw IOException(text(R.string.update_err_version)) }
-            file
         }
-        val next = outcome.fold(
-            onSuccess = { UpdateState.Ready(info, it) },
-            onFailure = { UpdateState.Failed(it.message ?: text(R.string.update_err_failed)) }
-        )
-        _state.value = next
-        next
+        throw IOException("could not resume the download")
+    }
+
+    private fun verify(part: File, info: ReleaseInfo, authToken: String): File {
+        fun reject(id: Int): Nothing {
+            part.delete()
+            throw PermanentFailure(text(id))
+        }
+        // Integrity: compare with the published checksum when there is one.
+        val expected = fetchChecksum(info, authToken)
+        if (expected != null) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            part.inputStream().use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            val actual = digest.digest().joinToString("") { String.format(Locale.ROOT, "%02x", it) }
+            if (!expected.equals(actual, ignoreCase = true)) reject(R.string.update_err_checksum)
+        }
+        // Identity: it must be this app, at the build the release promised.
+        val archive = archiveInfo(part) ?: reject(R.string.update_err_invalid)
+        if (archive.packageName != context.packageName) reject(R.string.update_err_other_app)
+        if (PackageInfoCompat.getLongVersionCode(archive) != info.build.toLong()) reject(R.string.update_err_version)
+
+        val file = apkFile.also { it.delete() }
+        if (!part.renameTo(file)) throw IOException("could not save the download")
+        return file
     }
 
     private fun fetchChecksum(info: ReleaseInfo, token: String): String? {

@@ -119,14 +119,14 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         setContentView(root)
 
         // ── Load videos ───────────────────────────────────────────────────
-        files = SyncEngine.getLocalFiles(this, "videos")
-            .filter {
-                it.extension.lowercase() in listOf("mp4", "mkv", "mov", "webm")
-                && !it.name.endsWith(".tmp")   // exclude interrupted partial downloads
-                && it.length() > 1024L         // exclude zero/near-zero byte corrupt files
-            }
-            .sortedBy { it.name }
-            .map { it.absolutePath }
+        // The video tapped in the picker (or the one on screen before Android rebuilt this screen) plays first.
+        val first = savedInstanceState?.getString(STATE_CURRENT) ?: intent.getStringExtra(EXTRA_START)
+        val playlist = OfflinePlaylist.build(
+            paths = OfflinePlaylist.localVideos(this),
+            shuffle = AppGraph.settings.getOr(Keys.SHUFFLE_OFFLINE, true),
+            first = first
+        )
+        files = playlist.paths
 
         if (files.isEmpty()) {
             Toast.makeText(this, getString(R.string.off_no_videos), Toast.LENGTH_LONG).show()
@@ -152,7 +152,8 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
 
         // Playback starts in onResume (after the first layout), so a single code path handles
         // first launch and returning from the background.
-        tvVideoNum.text = "1 / ${files.size}"
+        if (playlist.start > 0) viewPager.setCurrentItem(playlist.start, false)
+        tvVideoNum.text = "${playlist.start + 1} / ${files.size}"
 
         // ── Back button ───────────────────────────────────────────────────
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -164,6 +165,11 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
                 }
             }
         })
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        files.getOrNull(viewPager.currentItem)?.let { outState.putString(STATE_CURRENT, it) }
     }
 
     // ── HUD builder ───────────────────────────────────────────────────────
@@ -402,4 +408,9 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         if (hasFocus) Immersive.enter(this)
     }
 
+    companion object {
+        /** Path of the video to play first (set by the video picker). */
+        const val EXTRA_START = "start_video"
+        private const val STATE_CURRENT = "current_video"
+    }
 }

@@ -175,7 +175,10 @@ class MainActivity : AppCompatActivity(), HomeActions {
 
     override fun openYoutube() = startActivity(Intent(this, YoutubePlayerActivity::class.java))
 
-    override fun openOffline() = startActivity(Intent(this, OfflinePlayerActivity::class.java))
+    override fun openOffline() {
+        val picker = AppGraph.settings.getOr(Keys.VIDEO_PICKER, true)
+        startActivity(Intent(this, if (picker) VideoPickerActivity::class.java else OfflinePlayerActivity::class.java))
+    }
 
     override fun openImages(displayName: String, syncCategory: String) {
         startActivity(Intent(this, ImagePlayerActivity::class.java).apply {

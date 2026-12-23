@@ -28,6 +28,22 @@ object Keys {
     val SYNC_TIME         = stringPreferencesKey("scheduled_sync_time")
     val VOICE_OVER        = booleanPreferencesKey("enable_voice_over")
     val AUTOPLAY_NEXT     = booleanPreferencesKey("autoplay_next_video")
+    // Offline videos
+    val SHUFFLE_OFFLINE   = booleanPreferencesKey("shuffle_offline_videos")  // default on
+    val VIDEO_PICKER      = booleanPreferencesKey("offline_video_picker")    // thumbnails before playing, default on
+
+    // Home screen cards (quiz and matching use QUIZ_ENABLED / MATCH_ENABLED)
+    val CARD_YOUTUBE      = booleanPreferencesKey("home_card_youtube")       // default hidden
+    val CARD_VIDEOS       = booleanPreferencesKey("home_card_videos")        // default shown
+    val CARD_IMAGES       = booleanPreferencesKey("home_card_images")        // default shown
+
+    // Result of the last sync (shown in Settings)
+    val SYNC_LAST_TS      = longPreferencesKey("sync_last_ts")
+    val SYNC_LAST_OK      = booleanPreferencesKey("sync_last_ok")
+    val SYNC_LAST_NEW     = intPreferencesKey("sync_last_new")
+    val SYNC_LAST_REMOVED = intPreferencesKey("sync_last_removed")
+    val SYNC_LAST_FAILED  = intPreferencesKey("sync_last_failed")
+
     val BATTERY_PROMPTED  = booleanPreferencesKey("battery_prompt_shown")
 
     // Weekend schedule

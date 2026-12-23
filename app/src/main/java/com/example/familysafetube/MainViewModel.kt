@@ -28,6 +28,10 @@ data class MainUiState(
     val offlineCount: Int = 0,
     val imagesCount: Int = 0,
     val quiz: QuizState = QuizState.HIDDEN,
+    /** Home cards the parent can show or hide in Settings. */
+    val youtubeVisible: Boolean = false,
+    val videosVisible: Boolean = true,
+    val imagesVisible: Boolean = true,
     /** The matching game card (parent can hide it in Settings). */
     val matchVisible: Boolean = true,
     /** Not NONE: the whole app is covered by the lock screen (time is up, bedtime, or the parent pressed "Lock now"). */
@@ -41,7 +45,14 @@ data class MainUiState(
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // The lock is known at once (it only reads in-memory settings), so a locked app never flashes its home screen.
-    private val _ui = MutableStateFlow(MainUiState(lock = Policy.lockKind(app)))
+    private val _ui = MutableStateFlow(
+        MainUiState(
+            lock = Policy.lockKind(app),
+            youtubeVisible = AppGraph.settings.getOr(Keys.CARD_YOUTUBE, false),
+            videosVisible = AppGraph.settings.getOr(Keys.CARD_VIDEOS, true),
+            imagesVisible = AppGraph.settings.getOr(Keys.CARD_IMAGES, true)
+        )
+    )
     val ui: StateFlow<MainUiState> = _ui.asStateFlow()
 
     private data class Counts(val youtube: Int, val offline: Int, val images: Int, val quizPlayable: Boolean)
@@ -123,6 +134,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             youtubeCount = counts.youtube,
             offlineCount = counts.offline,
             imagesCount  = counts.images,
+            youtubeVisible = AppGraph.settings.getOr(Keys.CARD_YOUTUBE, false),
+            videosVisible = AppGraph.settings.getOr(Keys.CARD_VIDEOS, true),
+            imagesVisible = AppGraph.settings.getOr(Keys.CARD_IMAGES, true),
             matchVisible = AppGraph.settings.getOr(Keys.MATCH_ENABLED, true),
             lock         = Policy.lockKind(ctx),
             quiz         = when {
@@ -139,7 +153,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val config = File(ctx.filesDir, "config_youtube.txt")
         val yt = if (config.exists() && config.length() > 0)
             config.readText().lines().count { it.trim().isNotEmpty() } else 0
-        val offline = SyncEngine.getLocalFiles(ctx, "videos").count { !it.name.endsWith(".txt") }
+        val offline = SyncEngine.getLocalFiles(ctx, "videos").count { OfflinePlaylist.isPlayable(it.name, it.length()) }
         val images = ImageCategoryStore.load().allIds()       // the four built-in categories and every new one
             .sumOf { SyncEngine.getLocalFiles(ctx, it).size }
         val quizPlayable = QuizEngine.isPlayable(QuizRepository.loadCards(ctx))

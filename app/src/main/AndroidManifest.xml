@@ -46,6 +46,12 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:theme="@style/Theme.AppCompat.NoActionBar" />
 
+        <!-- Big pictures of the offline videos, so the child can choose one. -->
+        <activity
+            android:name=".VideoPickerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FamilySafeTube" />
+
         <activity
             android:name=".ImagePlayerActivity"
             android:exported="false"

@@ -58,7 +58,6 @@
     <string name="settings_limit_videos">حد الفيديوهات (دقائق، 0 = بلا حد)</string>
     <string name="settings_limit_images">حد الصور (دقائق، 0 = بلا حد)</string>
     <string name="settings_sync_time">🔄  وقت المزامنة التلقائية (يوميًا)</string>
-    <string name="settings_options">⚙️  الخيارات</string>
     <string name="settings_wifi_only">المزامنة عبر Wi-Fi فقط</string>
     <string name="settings_voice">تفعيل التعليق الصوتي</string>
     <string name="settings_autoplay">تشغيل الفيديو التالي تلقائيًا (إيقاف = تكرار الحالي)</string>
@@ -71,9 +70,7 @@
     <string name="settings_phone_unavailable">لا يوجد قفل شاشة على هذا الهاتف بعد. فعّل واحدًا من إعدادات الهاتف لاستخدام هذا الخيار؛ وإلى ذلك الحين يُستخدم رمز التطبيق أو سؤال الحساب.</string>
     <string name="settings_phone_no_bio">لم يتم إعداد وجه أو بصمة على هذا الهاتف بعد. وإلى ذلك الحين يُستخدم رمز التطبيق أو سؤال الحساب.</string>
     <string name="chip_minutes">%1$d د</string>
-    <string name="settings_actions">🛠  إجراءات</string>
     <string name="settings_clear_storage">🗑️  مسح التخزين المحلي</string>
-    <string name="settings_view_dashboard">📊  عرض لوحة النشاط</string>
     <string name="settings_saved">✅ تم حفظ الإعدادات</string>
     <string name="err_limit">أدخل حدًا زمنيًا صحيحًا (بالدقائق)</string>
     <string name="err_sync_time">وقت المزامنة غير صالح — استخدم الصيغة HH:mm (24 ساعة)</string>
@@ -174,7 +171,6 @@
     <string name="settings_remote_ok">آخر تطبيق: %1$s</string>
     <string name="settings_remote_bad">الملف الأخير غير صالح وتم تجاهله (%1$s)</string>
     <string name="settings_quiz_label">🧩  الاختبار والمكافآت</string>
-    <string name="settings_quiz_enable">إظهار لعبة الاختبار</string>
     <string name="warn_minutes">⏱ متبقي %1$d دقائق</string>
     <string name="warn_one_minute">⏱ أقل من دقيقة متبقية!</string>
     <string name="mode_quiz">وضع الاختبار</string>
@@ -266,7 +262,6 @@
     <string name="dash_quiz_level_up">💡 الأداء ممتاز. جرّب مستوى «%1$s».</string>
     <string name="dash_quiz_level_down">💡 قد يكون هذا صعبًا. جرّب مستوى «%1$s».</string>
     <string name="settings_quiz_phonics">تضمين أسئلة الحرف والكلمة (للأطفال الأكبر)</string>
-    <string name="settings_match_enable">إظهار لعبة المطابقة</string>
     <string name="mode_match">وضع المطابقة</string>
     <string name="match_subtitle">اضغط على شيئين يتطابقان</string>
     <string name="sticker_new">ملصق جديد!</string>
@@ -398,4 +393,38 @@
     <string name="celeb_gender_girl">بنت</string>
     <string name="celeb_no_voice">لا يوجد صوت لهذه اللغة على الهاتف، لذلك سيبقى صوت الهاتف صامتًا. ثبّت واحدًا من إعدادات تحويل النص إلى كلام في الهاتف.</string>
     <string name="celeb_open_voice_settings">فتح إعدادات الصوت</string>
+
+    <!-- Settings menu, offline video picker, home cards, sync status -->
+    <string name="action_back">رجوع</string>
+    <string name="settings_page_time">وقت الشاشة</string>
+    <string name="settings_page_home">الشاشة الرئيسية والفيديو</string>
+    <string name="settings_page_quiz">المسابقة والألعاب</string>
+    <string name="settings_page_drive">Drive والمزامنة</string>
+    <string name="settings_page_security">قفل الوالدين</string>
+    <string name="settings_page_app">التطبيق والتخزين</string>
+    <string name="settings_page_dashboard">لوحة الوالدين</string>
+    <string name="settings_sum_time">%1$s دقيقة يومياً · وقت النوم %2$s</string>
+    <string name="settings_sum_home">إظهار البطاقات أو إخفاؤها، الترتيب العشوائي، صور الفيديو</string>
+    <string name="settings_sum_quiz">اللغة والمستوى والاحتفال والبطاقات</string>
+    <string name="settings_sum_security">قفل الهاتف والرمز السري</string>
+    <string name="settings_sum_app">التحديثات والتخزين</string>
+    <string name="settings_sum_dashboard">وقت الشاشة وتقدم التعلم</string>
+    <string name="settings_cards_title">بطاقات الشاشة الرئيسية</string>
+    <string name="settings_videos_title">الفيديو بدون إنترنت</string>
+    <string name="settings_pictures_title">الصور</string>
+    <string name="settings_weekend_title">عطلة نهاية الأسبوع</string>
+    <string name="settings_shuffle">ترتيب عشوائي للفيديو (ترتيب جديد كل مرة)</string>
+    <string name="settings_picker">اختيار الفيديو من الصور قبل التشغيل</string>
+    <string name="picker_play_all">تشغيل الكل</string>
+    <string name="home_no_cards">جميع البطاقات مخفية. يمكنك إظهارها من الإعدادات.</string>
+    <string name="sync_card_title">حالة المزامنة</string>
+    <string name="sync_card_never">لم تُسجَّل أي مزامنة بعد.</string>
+    <string name="sync_card_last">آخر مزامنة: %1$s</string>
+    <string name="sync_card_ok">تمت مزامنة كل شيء</string>
+    <string name="sync_card_problem">انتهت مع وجود مشاكل. تحقق من الاتصال وتسجيل الدخول إلى Drive.</string>
+    <string name="sync_card_changes">جديد: %1$d · محذوف: %2$d · فشل: %3$d</string>
+    <string name="sync_card_stored">على هذا الهاتف: %1$d فيديو، %2$d صورة</string>
+    <string name="sync_card_space">المستخدم %1$s · المتاح %2$s</string>
+    <string name="updates_background">يتم التنزيل في الخلفية. إذا انقطع الاتصال يكمل من حيث توقف.</string>
+    <string name="update_err_paused">انقطع التنزيل. سيكمل من حيث توقف.</string>
 </resources>

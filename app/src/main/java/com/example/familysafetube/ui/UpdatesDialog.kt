@@ -156,6 +156,7 @@ fun UpdatesDialog(onDismiss: () -> Unit) {
                                 LinearProgressIndicator(progress = { s.fraction }, modifier = Modifier.fillMaxWidth())
                                 Text("${(s.fraction * 100).toInt()}%", fontSize = 12.sp)
                             } else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text(stringResource(R.string.updates_background), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         }
                         is UpdateState.Ready -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.updates_ready, s.info.versionName), fontWeight = FontWeight.SemiBold)
