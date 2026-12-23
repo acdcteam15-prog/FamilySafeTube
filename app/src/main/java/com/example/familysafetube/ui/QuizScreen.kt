@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.example.familysafetube.AppGraph
 import com.example.familysafetube.AudioStep
 import com.example.familysafetube.CardAspect
+import com.example.familysafetube.ConnectContent
 import com.example.familysafetube.Phonics
 import com.example.familysafetube.PhonicsEngine
 import com.example.familysafetube.StickerAlbum
@@ -141,6 +142,7 @@ fun QuizScreen(cards: List<QuizCard>, onExit: () -> Unit) {
     val objectCards = remember(cards) { cards.filter { Phonics.isObject(it) } }
     val letterCards = remember { QuizRepository.letterCards() }
     val eligibleStickers = remember(cards) { cards.filter { it.enabled }.map { it.id }.toSet() }
+    val albumCards = remember(cards) { (cards + ConnectContent.allCards(cards)).distinctBy { it.id } }
     val roundCorrect = remember { mutableListOf<String>() }            // what was learned this round, for the sticker
     var newSticker by remember { mutableStateOf<QuizCard?>(null) }
     var showAlbum by remember { mutableStateOf(false) }
@@ -376,7 +378,7 @@ fun QuizScreen(cards: List<QuizCard>, onExit: () -> Unit) {
             }
         }
 
-        if (showAlbum) StickerAlbumDialog(cards = cards, lang = lang, onDismiss = { showAlbum = false })
+        if (showAlbum) StickerAlbumDialog(cards = albumCards, lang = lang, onDismiss = { showAlbum = false })
 
         if (roundOver) {
             RoundComplete(

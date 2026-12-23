@@ -18,6 +18,11 @@ import com.example.familysafetube.ui.MatchScreen
  */
 class MatchActivity : AppCompatActivity() {
 
+    companion object {
+        /** true = open the Connect quiz (menu of connect games) instead of the matching game. */
+        const val EXTRA_CONNECT = "CONNECT"
+    }
+
     private lateinit var usage: UsageTracker.Session
     private val windDown by lazy { WindDownMonitor(this, Policy.CAT_IMAGES) }
     private val handler = Handler(Looper.getMainLooper())
@@ -44,8 +49,9 @@ class MatchActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         usage = UsageTracker.Session(this, Policy.CAT_IMAGES)
         val cards = QuizRepository.loadCards(this)
+        val connect = intent.getBooleanExtra(EXTRA_CONNECT, false)
         setContent {
-            FamilySafeTubeTheme { MatchScreen(cards = cards, onExit = { finish() }) }
+            FamilySafeTubeTheme { MatchScreen(cards = cards, onExit = { finish() }, connect = connect) }
         }
     }
 

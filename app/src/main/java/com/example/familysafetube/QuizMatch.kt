@@ -8,7 +8,23 @@ enum class MatchKind {
     /** A digit tile to that many stars. */
     NUMBER_COUNT,
     /** A speaker tile (plays an animal's sound) to the animal's picture. */
-    SOUND_PICTURE
+    SOUND_PICTURE,
+    /** Connect quiz: a food to the animal that eats it. */
+    ANIMAL_FOOD,
+    /** Connect quiz: a food to where it comes from. */
+    FOOD_SOURCE,
+    /** Connect quiz: a mother to her baby. */
+    MOTHER_BABY,
+    /** Connect quiz: an animal to where it lives. */
+    ANIMAL_HOME,
+    /** Connect quiz: a picture to its shadow. */
+    SHADOW;
+
+    companion object {
+        /** The matching game's own kinds. */
+        val CLASSIC = listOf(LETTER_OBJECT, NUMBER_COUNT, SOUND_PICTURE)
+        val CONNECT = listOf(ANIMAL_FOOD, FOOD_SOURCE, MOTHER_BABY, ANIMAL_HOME, SHADOW)
+    }
 }
 
 data class MatchPair(val id: String, val left: QuizCard, val right: QuizCard)
@@ -42,10 +58,12 @@ object MatchBuilder {
         }
         MatchKind.NUMBER_COUNT -> QuizDecks.COUNTING_MAX
         MatchKind.SOUND_PICTURE -> objectsWithSound(objects).size
+        MatchKind.ANIMAL_FOOD, MatchKind.FOOD_SOURCE, MatchKind.MOTHER_BABY,
+        MatchKind.ANIMAL_HOME, MatchKind.SHADOW -> ConnectContent.size(kind)
     }
 
     fun possibleKinds(objects: List<QuizCard>, letters: List<QuizCard>, lang: QuizLang): List<MatchKind> =
-        MatchKind.values().filter { available(it, objects, letters, lang) >= MIN_PAIRS }
+        MatchKind.CLASSIC.filter { available(it, objects, letters, lang) >= MIN_PAIRS }
 
     fun isPlayable(objects: List<QuizCard>, letters: List<QuizCard>, lang: QuizLang): Boolean =
         possibleKinds(objects, letters, lang).isNotEmpty()
@@ -77,6 +95,8 @@ object MatchBuilder {
             }
             MatchKind.SOUND_PICTURE ->
                 objectsWithSound(objects).shuffled(random).take(wanted).map { MatchPair("p_${it.id}", soundTile(it), it) }
+            MatchKind.ANIMAL_FOOD, MatchKind.FOOD_SOURCE, MatchKind.MOTHER_BABY,
+            MatchKind.ANIMAL_HOME, MatchKind.SHADOW -> ConnectContent.pairs(kind, objects, wanted, random)
         }
         if (pairs.size < MIN_PAIRS) return null
         val ids = pairs.map { it.id }
@@ -98,6 +118,12 @@ data class MatchState(
     val mistakes: Int = 0
 ) {
     val isDone: Boolean get() = solved.size == board.pairs.size
+
+    /** A line drawn from one tile to another. A line that ends on the same side is ignored. */
+    fun connect(from: Pair<MatchSide, String>, to: Pair<MatchSide, String>): Pair<MatchState, MatchEvent> {
+        if (from.first == to.first || from.second in solved || to.second in solved) return this to MatchEvent.IGNORED
+        return copy(selected = null).tap(from.first, from.second).first.tap(to.first, to.second)
+    }
 
     fun tap(side: MatchSide, pairId: String): Pair<MatchState, MatchEvent> {
         if (isDone || pairId in solved || board.pairs.none { it.id == pairId }) return this to MatchEvent.IGNORED

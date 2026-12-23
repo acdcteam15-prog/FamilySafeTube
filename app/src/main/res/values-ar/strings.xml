@@ -427,4 +427,12 @@
     <string name="sync_card_space">المستخدم %1$s · المتاح %2$s</string>
     <string name="updates_background">يتم التنزيل في الخلفية. إذا انقطع الاتصال يكمل من حيث توقف.</string>
     <string name="update_err_paused">انقطع التنزيل. سيكمل من حيث توقف.</string>
+    <string name="mode_connect">اختبار التوصيل</string>
+    <string name="connect_subtitle">ارسم خطاً بين ما يتناسب</string>
+    <string name="connect_food">ماذا يأكلون؟</string>
+    <string name="connect_source">من أين يأتي؟</string>
+    <string name="connect_baby">أين الصغير؟</string>
+    <string name="connect_home">أين يعيشون؟</string>
+    <string name="connect_shadow">أين الظل؟</string>
+    <string name="connect_surprise">فاجئني</string>
 </resources>

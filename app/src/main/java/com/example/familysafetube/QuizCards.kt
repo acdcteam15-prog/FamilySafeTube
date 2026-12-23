@@ -9,6 +9,8 @@ sealed interface CardArt {
     data class Glyph(val text: String, val colorIndex: Int) : CardArt
     /** [count] stars on a coloured tile (for counting). */
     data class Dots(val count: Int, val colorIndex: Int) : CardArt
+    /** A built-in emoji picture for the Connect quiz. [baby] draws it small; [shadow] draws it as a dark shape. */
+    data class Emoji(val emoji: String, val baby: Boolean = false, val shadow: Boolean = false) : CardArt
 }
 
 /** The parent's changes to one card (stored as JSON, see [QuizCardStore]). Only differences from the defaults are saved. */

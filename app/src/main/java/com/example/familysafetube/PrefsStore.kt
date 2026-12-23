@@ -69,6 +69,7 @@ object Keys {
     val QUIZ_LEVEL        = stringPreferencesKey("quiz_level")             // baby | toddler | older
     val QUIZ_PHONICS      = booleanPreferencesKey("quiz_phonics")          // include letter <-> word questions
     val MATCH_ENABLED     = booleanPreferencesKey("match_enabled")         // show the matching game
+    val CONNECT_ENABLED   = booleanPreferencesKey("connect_enabled")       // show the Connect quiz
     val QUIZ_STICKERS_JSON = stringPreferencesKey("quiz_stickers_json")    // collected sticker ids, in order
     // Celebration voice (Settings > Celebration)
     val CELEB_ON_ANSWER   = booleanPreferencesKey("celeb_on_answer")       // celebrate after every right answer

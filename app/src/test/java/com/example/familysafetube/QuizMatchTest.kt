@@ -69,7 +69,7 @@ class QuizMatchTest {
     }
 
     @Test fun availableKinds() {
-        assertEquals(MatchKind.values().toList(), MatchBuilder.possibleKinds(objects, letters, QuizLang.AR))
+        assertEquals(MatchKind.CLASSIC, MatchBuilder.possibleKinds(objects, letters, QuizLang.AR))
         assertEquals(listOf(MatchKind.NUMBER_COUNT), MatchBuilder.possibleKinds(emptyList(), emptyList(), QuizLang.AR))
         assertTrue(MatchBuilder.isPlayable(emptyList(), emptyList(), QuizLang.AR))          // numbers need no pictures
     }

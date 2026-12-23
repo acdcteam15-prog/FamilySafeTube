@@ -427,4 +427,12 @@ Tap \"Allow\" to let sync finish reliably in the background.</string>
     <string name="sync_card_space">Using %1$s · %2$s free</string>
     <string name="updates_background">Downloads in the background. If the connection drops, it continues where it stopped.</string>
     <string name="update_err_paused">Download interrupted. It will continue where it stopped.</string>
+    <string name="mode_connect">CONNECT QUIZ</string>
+    <string name="connect_subtitle">Draw a line between two that go together</string>
+    <string name="connect_food">What do they eat?</string>
+    <string name="connect_source">Where does it come from?</string>
+    <string name="connect_baby">Find the baby</string>
+    <string name="connect_home">Where do they live?</string>
+    <string name="connect_shadow">Find the shadow</string>
+    <string name="connect_surprise">Surprise me</string>
 </resources>

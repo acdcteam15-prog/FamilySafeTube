@@ -26,10 +26,41 @@ class QuizEngineTest {
         }
     }
 
-    @Test fun distractors_stayInTheTargetsCategory() {
+    private val three = all + listOf("circle", "star").map { card("shapes_$it") }
+
+    @Test fun choices_comeFromDifferentFolders() {
+        repeat(300) { seed ->
+            val q = QuizEngine.pick(three, emptyMap(), emptyList(), 3, Random(seed))!!
+            assertEquals(3, q.options.map { it.category }.distinct().size)
+        }
+    }
+
+    @Test fun twoFolders_bothAppearInEveryQuestion() {
         repeat(300) { seed ->
             val q = QuizEngine.pick(all, emptyMap(), emptyList(), 3, Random(seed))!!
-            assertEquals(1, q.options.map { it.category }.distinct().size)
+            assertEquals(2, q.options.map { it.category }.distinct().size)
+        }
+    }
+
+    @Test fun nextQuestion_startsFromAnotherFolder() {
+        repeat(300) { seed ->
+            val q = QuizEngine.pick(three, emptyMap(), listOf("animals_lion"), 3, Random(seed))!!
+            assertTrue(q.target.category != "animals")
+        }
+    }
+
+    @Test fun smallFolder_isAskedAsOftenAsABigOne() {
+        val n = 3000
+        val shapes = (0 until n).count { QuizEngine.pick(three, emptyMap(), emptyList(), 3, Random(it))!!.target.category == "shapes" }
+        assertTrue("shapes share ${shapes.toDouble() / n}", shapes.toDouble() / n in 0.28..0.39)
+    }
+
+    @Test fun letterTiles_keepChoicesFromTheirOwnDeck() {
+        val cards = animals + QuizDecks.deck(DeckId.AR_LETTERS)
+        repeat(300) { seed ->
+            val q = QuizEngine.pick(cards, emptyMap(), emptyList(), 3, Random(seed))!!
+            if (q.target.category == "arletters") assertTrue(q.options.all { it.category == "arletters" })
+            else assertTrue(q.target in q.options)
         }
     }
 

@@ -19,6 +19,8 @@ app/src/main/java/com/example/familysafetube/Categories.kt
 app/src/main/java/com/example/familysafetube/Celebration.kt
 app/src/main/java/com/example/familysafetube/CelebrationStore.kt
 app/src/main/java/com/example/familysafetube/CelebrationVoice.kt
+app/src/main/java/com/example/familysafetube/ConnectContent.kt
+app/src/main/java/com/example/familysafetube/ConnectLayout.kt
 app/src/main/java/com/example/familysafetube/DriveAccessFlow.kt
 app/src/main/java/com/example/familysafetube/DriveApi.kt
 app/src/main/java/com/example/familysafetube/DriveAuth.kt
@@ -146,6 +148,7 @@ app/src/main/res/xml/locales_config.xml
 app/src/test/java/com/example/familysafetube/CelebrationEffectsTest.kt
 app/src/test/java/com/example/familysafetube/CelebrationTest.kt
 app/src/test/java/com/example/familysafetube/CelebrationVoiceTest.kt
+app/src/test/java/com/example/familysafetube/ConnectTest.kt
 app/src/test/java/com/example/familysafetube/DriveLayoutTest.kt
 app/src/test/java/com/example/familysafetube/GateRulesTest.kt
 app/src/test/java/com/example/familysafetube/ImageCategoriesTest.kt
@@ -196,6 +199,7 @@ docs/changes/CHANGES-phase2.md
 docs/changes/CHANGES-phase20.md
 docs/changes/CHANGES-phase21.md
 docs/changes/CHANGES-phase22.md
+docs/changes/CHANGES-phase24.md
 docs/changes/CHANGES-phase3.md
 docs/changes/CHANGES-phase4.md
 docs/changes/CHANGES-phase5.md

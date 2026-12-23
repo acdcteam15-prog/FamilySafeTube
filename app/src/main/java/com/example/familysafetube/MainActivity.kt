@@ -197,6 +197,9 @@ class MainActivity : AppCompatActivity(), HomeActions {
 
     override fun openMatch() = startActivity(Intent(this, MatchActivity::class.java))
 
+    override fun openConnect() =
+        startActivity(Intent(this, MatchActivity::class.java).putExtra(MatchActivity.EXTRA_CONNECT, true))
+
     override fun resetTimer() {
         UsageTracker.resetToday(this)
         Toast.makeText(this, getString(R.string.timer_reset_done), Toast.LENGTH_SHORT).show()

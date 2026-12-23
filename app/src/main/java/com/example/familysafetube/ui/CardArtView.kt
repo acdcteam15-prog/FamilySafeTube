@@ -8,8 +8,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.familysafetube.CardArt
 import com.example.familysafetube.QuizCard
@@ -38,6 +44,30 @@ fun CardArtView(card: QuizCard, modifier: Modifier, targetPx: Int = 512) {
                 }
             }
         }
+        is CardArt.Emoji -> EmojiTile(art, modifier)
+    }
+}
+
+private val EMOJI_BACKGROUND = Color(0xFFFFF8E7)
+private val SHADOW_COLOR = Color(0xFF263238)
+
+/** A Connect quiz picture: a big emoji on a light tile; small with a bottle for a baby; dark for a shadow. */
+@Composable
+private fun EmojiTile(art: CardArt.Emoji, modifier: Modifier) {
+    BoxWithConstraints(modifier.background(EMOJI_BACKGROUND), contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth.value, maxHeight.value)
+        val density = LocalDensity.current
+        // sized from the tile in dp, so a large system font setting cannot push the picture out of it
+        fun size(share: Float) = with(density) { (side * share).dp.toSp() }
+        val shape = if (!art.shadow) Modifier else Modifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                drawRect(SHADOW_COLOR, blendMode = BlendMode.SrcIn)
+            }
+        val share = if (art.baby) 0.4f else 0.6f
+        Text(art.emoji, fontSize = size(share), lineHeight = size(share * 1.25f), modifier = shape)
+        if (art.baby) Text("🍼", fontSize = size(0.18f), modifier = Modifier.align(Alignment.BottomEnd))
     }
 }
 

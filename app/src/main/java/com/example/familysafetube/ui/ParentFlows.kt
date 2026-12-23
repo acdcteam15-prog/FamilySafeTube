@@ -350,6 +350,7 @@ fun SettingsDialog(
     DisposableEffect(Unit) { onDispose { celebrationAudio.release() } }
     var quizPhonics by remember { mutableStateOf(st.getOr(Keys.QUIZ_PHONICS, false)) }
     var matchOn by remember { mutableStateOf(st.getOr(Keys.MATCH_ENABLED, true)) }
+    var connectOn by remember { mutableStateOf(st.getOr(Keys.CONNECT_ENABLED, true)) }
     var quizDecks by remember { mutableStateOf(QuizDecks.parse(st[Keys.QUIZ_DECKS])) }
 
     fun save() {
@@ -406,6 +407,7 @@ fun SettingsDialog(
                     p[Keys.QUIZ_ROUNDS_LIMIT] = quizRounds
                     p[Keys.QUIZ_PHONICS] = quizPhonics
                     p[Keys.MATCH_ENABLED] = matchOn
+                    p[Keys.CONNECT_ENABLED] = connectOn
                     p[Keys.QUIZ_DECKS] = QuizDecks.format(quizDecks)
                     CelebrationStore.write(p, celebration)
                 }
@@ -518,6 +520,7 @@ fun SettingsDialog(
                             SwitchRow(cardImages, { cardImages = it }, R.string.mode_images)
                             SwitchRow(quizOn, { quizOn = it }, R.string.mode_quiz)
                             SwitchRow(matchOn, { matchOn = it }, R.string.mode_match)
+                            SwitchRow(connectOn, { connectOn = it }, R.string.mode_connect)
 
                             SectionTitle(R.string.settings_videos_title)
                             SwitchRow(shuffle, { shuffle = it }, R.string.settings_shuffle)

@@ -89,7 +89,13 @@ object PhonicsEngine {
 
         return if (mode == QuizMode.LETTER_TO_WORD) {
             // distractors: objects whose first letter is a DIFFERENT letter (one object per letter, so none can also be right)
-            val others = keys.filter { it != key }.shuffled(random).take(n - 1).map { k -> groups.getValue(k).let { it[random.nextInt(it.size)] } }
+            val others = mutableListOf<QuizCard>()
+            for (k in keys.filter { it != key }.shuffled(random).take(n - 1)) {
+                val group = groups.getValue(k)
+                val used = (others + target).map { it.category }.toSet()
+                val fresh = group.filter { it.category !in used }.ifEmpty { group }
+                others.add(fresh[random.nextInt(fresh.size)])
+            }
             QuizQuestion(target, (others + target).shuffled(random), QuizMode.LETTER_TO_WORD, promptCard = letter)
         } else {
             // distractors: other letters (any letter of the deck, so the choice is not just "the ones that have pictures")

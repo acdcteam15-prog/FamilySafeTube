@@ -68,6 +68,7 @@ fun HomeScreen(
     onImages: () -> Unit,
     onQuiz: () -> Unit,
     onMatch: () -> Unit,
+    onConnect: () -> Unit,
     onUpdates: () -> Unit,
     onSettings: () -> Unit,
     onResetTimer: () -> Unit,
@@ -102,7 +103,7 @@ fun HomeScreen(
                         Modifier.weight(1.3f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Modes(state, onYoutube, onOffline, onImages, onQuiz, onMatch)
+                        Modes(state, onYoutube, onOffline, onImages, onQuiz, onMatch, onConnect)
                     }
                 }
             } else {
@@ -116,7 +117,7 @@ fun HomeScreen(
                     UpdateBanner(onUpdates)
                     UsageCard(state)
                     SyncButton(state, onSync)
-                    Modes(state, onYoutube, onOffline, onImages, onQuiz, onMatch)
+                    Modes(state, onYoutube, onOffline, onImages, onQuiz, onMatch, onConnect)
                     ParentButtons(onSettings, onResetTimer, onLockNow)
                 }
             }
@@ -131,12 +132,13 @@ private fun Modes(
     onOffline: () -> Unit,
     onImages: () -> Unit,
     onQuiz: () -> Unit,
-    onMatch: () -> Unit
+    onMatch: () -> Unit,
+    onConnect: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionLabel(stringResource(R.string.home_content_modes))
         if (!state.youtubeVisible && !state.videosVisible && !state.imagesVisible &&
-            state.quiz == QuizState.HIDDEN && !state.matchVisible
+            state.quiz == QuizState.HIDDEN && !state.matchVisible && !state.connectVisible
         ) {
             Text(
                 stringResource(R.string.home_no_cards),
@@ -187,6 +189,15 @@ private fun Modes(
                 ),
                 brush = Brand.QuizBrush,
                 onClick = onQuiz
+            )
+        }
+        if (state.connectVisible) {
+            ModeCard(
+                emoji = "✏️",
+                title = stringResource(R.string.mode_connect),
+                subtitle = stringResource(R.string.connect_subtitle),
+                brush = Brand.QuizBrush,
+                onClick = onConnect
             )
         }
         if (state.matchVisible) {

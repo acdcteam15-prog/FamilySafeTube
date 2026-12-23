@@ -342,7 +342,7 @@ function Show-GoogleSignInSteps {
 
 # ---------------------------------------------------------------- build + download
 function Show-BuildError([string]$runId) {
-    $raw = & gh run view $runId --repo $script:Repo --log-failed 2>&1 | Out-String
+    $raw = & gh run view $runId --repo $script:Repo --log-failed 2>&1 | ForEach-Object { "$_" } | Out-String
     $all = $raw -split "`r?`n"
     # Drop the "job<TAB>step<TAB>timestamp" prefix and very long lines (licence texts), keep what matters.
     $short = $all | ForEach-Object { $_ -replace '^[^\t]*\t[^\t]*\t\d{4}-\d\d-\d\dT[\d:.]+Z ?', '' } | Where-Object { $_.Length -lt 300 -and $_.Trim().Length -gt 0 }
@@ -368,8 +368,22 @@ function Get-RunIds {
 # Waits for a build to finish, then downloads its APK.
 function Follow-Run([string]$id) {
     Say "   Build page: https://github.com/$($script:Repo)/actions/runs/$id" 'Gray'
-    & gh run watch $id --repo $script:Repo --exit-status
-    if ($LASTEXITCODE -ne 0) { Show-BuildError $id; throw 'Build failed (see above).' }
+    # "gh run watch" also fails when the connection drops, so ask GitHub for the real result before calling it failed.
+    $result = $null
+    $deadline = (Get-Date).AddMinutes(90)
+    while (-not $result) {
+        & gh run watch $id --repo $script:Repo --exit-status
+        if ($LASTEXITCODE -eq 0) { $result = 'success'; break }
+        $json = GhOut run view $id --repo $script:Repo --json 'status,conclusion'
+        if ($json) {
+            $run = $json | ConvertFrom-Json
+            if ($run.status -eq 'completed') { $result = $run.conclusion; break }
+        }
+        if ((Get-Date) -gt $deadline) { throw 'Could not get the build result. Check your internet, then choose 7 in the menu to follow the latest build.' }
+        Say '   Lost contact with GitHub (the build is still running there). Trying again in 20 seconds...' 'Yellow'
+        Start-Sleep 20
+    }
+    if ($result -ne 'success') { Show-BuildError $id; throw 'Build failed (see above).' }
 
     Step 'Downloading the APK'
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null

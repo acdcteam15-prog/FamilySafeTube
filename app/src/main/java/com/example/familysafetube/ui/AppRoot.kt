@@ -40,6 +40,7 @@ interface HomeActions : DriveUi {
     fun openImages(displayName: String, syncCategory: String)
     fun openQuiz()
     fun openMatch()
+    fun openConnect()
     fun resetTimer()
     fun clearStorage()
     fun settingsSaved()
@@ -88,6 +89,7 @@ fun AppRoot(
             onImages = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_IMAGES)) flow = Flow.Picker },
             onQuiz = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_IMAGES)) actions.openQuiz() },
             onMatch = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_IMAGES)) actions.openMatch() },
+            onConnect = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_IMAGES)) actions.openConnect() },
             onUpdates = { flow = Flow.Gate(GateNext.UPDATES) },
             onSettings = { flow = Flow.Gate(GateNext.SETTINGS) },
             onResetTimer = { flow = Flow.Gate(GateNext.RESET_TIMER) },

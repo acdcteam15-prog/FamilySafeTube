@@ -34,6 +34,8 @@ data class MainUiState(
     val imagesVisible: Boolean = true,
     /** The matching game card (parent can hide it in Settings). */
     val matchVisible: Boolean = true,
+    /** The Connect quiz card. */
+    val connectVisible: Boolean = true,
     /** Not NONE: the whole app is covered by the lock screen (time is up, bedtime, or the parent pressed "Lock now"). */
     val lock: LockKind = LockKind.NONE
 )
@@ -138,6 +140,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             videosVisible = AppGraph.settings.getOr(Keys.CARD_VIDEOS, true),
             imagesVisible = AppGraph.settings.getOr(Keys.CARD_IMAGES, true),
             matchVisible = AppGraph.settings.getOr(Keys.MATCH_ENABLED, true),
+            connectVisible = AppGraph.settings.getOr(Keys.CONNECT_ENABLED, true),
             lock         = Policy.lockKind(ctx),
             quiz         = when {
                 !AppGraph.settings.getOr(Keys.QUIZ_ENABLED, true) -> QuizState.HIDDEN
