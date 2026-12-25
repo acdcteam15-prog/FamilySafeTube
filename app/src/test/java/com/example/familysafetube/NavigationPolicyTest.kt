@@ -53,4 +53,17 @@ class NavigationPolicyTest {
         assertFalse(ok("not a url", true))
         assertFalse(ok("", false))
     }
+
+    @Test fun leavingTheList_isNoticedAlsoInsideThePage() {
+        val ids = setOf("abcdefghijk")
+        assertFalse(NavigationPolicy.leftTheList("https://m.youtube.com/shorts/abcdefghijk", ids))
+        assertFalse(NavigationPolicy.leftTheList("https://www.youtube.com/shorts/abcdefghijk?feature=share", ids))
+        assertFalse(NavigationPolicy.leftTheList("https://m.youtube.com/watch?app=x&v=abcdefghijk&t=3", ids))
+        assertTrue(NavigationPolicy.leftTheList("https://m.youtube.com/shorts/ZZZZZZZZZZZ", ids))
+        assertTrue(NavigationPolicy.leftTheList("https://m.youtube.com/watch?v=ZZZZZZZZZZZ", ids))
+        assertTrue(NavigationPolicy.leftTheList("https://m.youtube.com/@channel", ids))
+        assertTrue(NavigationPolicy.leftTheList("https://m.youtube.com/", ids))
+        assertFalse(NavigationPolicy.leftTheList("https://consent.youtube.com/m?continue=x", ids))
+        assertFalse(NavigationPolicy.leftTheList("about:blank", ids))
+    }
 }

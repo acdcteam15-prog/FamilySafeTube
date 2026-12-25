@@ -86,3 +86,14 @@ object QuizAudioPlan {
         else -> hint(q.target, lang, q.mode)
     }
 }
+
+/** How long to wait for the phone voice before going on without it. Generous: it must never cut a slow voice off. */
+object VoiceTimeout {
+    /** The voice engine did not even start. */
+    const val START_MS = 6_000L
+    private const val BASE_MS = 5_000L
+    private const val PER_LETTER_MS = 220L
+
+    fun ms(text: String, rate: Float): Long =
+        BASE_MS + (ArabicMarks.strip(text).length * PER_LETTER_MS / rate.coerceIn(0.5f, 2f)).toLong()
+}

@@ -82,12 +82,50 @@ object ConnectContent {
         Thing("turtle", "🐢", "سُلَحْفاة", "Turtle"), Thing("apple", "🍎", "تُفّاحَة", "Apple"))
         .map { Link(it, it, it.ar, it.en) }
 
+    // ── opposites ──
+    private val opposites = listOf(
+        Link(Thing("sun", "☀️", "نَهار", "Day"), Thing("moon", "🌙", "لَيْل", "Night"), "النَّهارُ وَاللَّيْل", "Day and night"),
+        Link(Thing("fire", "🔥", "حارّ", "Hot"), Thing("ice", "🧊", "بارِد", "Cold"), "حارٌّ وَبارِد", "Hot and cold"),
+        Link(Thing("happy face", "😀", "سَعيد", "Happy"), Thing("sad face", "😢", "حَزين", "Sad"), "سَعيدٌ وَحَزين", "Happy and sad"),
+        Link(Thing("big elephant", "🐘", "كَبير", "Big"), Thing("small mouse", "🐭", "صَغير", "Small"), "كَبيرٌ وَصَغير", "Big and small"),
+        Link(Thing("fast rabbit", "🐇", "سَريع", "Fast"), Thing("slow turtle", "🐢", "بَطيء", "Slow"), "سَريعٌ وَبَطيء", "Fast and slow"),
+        Link(Thing("arrow up", "⬆️", "فَوْق", "Up"), Thing("arrow down", "⬇️", "تَحْت", "Down"), "فَوْقَ وَتَحْت", "Up and down"),
+        Link(Thing("open book", "📖", "مَفْتوح", "Open"), Thing("closed book", "📕", "مُغْلَق", "Closed"), "مَفْتوحٌ وَمُغْلَق", "Open and closed")
+    )
+
+    // ── people and what they work with ──
+    private val jobs = listOf(
+        Link(Thing("doctor", "👨‍⚕️", "طَبيب", "Doctor"), Thing("hospital", "🏥", "مُسْتَشْفى", "Hospital"), "الطَّبيبُ يَعْمَلُ في المُسْتَشْفى", "The doctor works in a hospital"),
+        Link(Thing("firefighter", "👨‍🚒", "رَجُلُ الإِطْفاء", "Firefighter"), Thing("fire truck", "🚒", "سَيّارَةُ الإِطْفاء", "Fire truck"), "رَجُلُ الإِطْفاءِ يَرْكَبُ سَيّارَةَ الإِطْفاء", "The firefighter drives a fire truck"),
+        Link(Thing("cook", "👨‍🍳", "طَبّاخ", "Cook"), Thing("frying pan", "🍳", "مِقْلاة", "Frying pan"), "الطَّبّاخُ يَطْبُخُ الطَّعام", "The cook makes food"),
+        Link(Thing("farmer", "👨‍🌾", "مُزارِع", "Farmer"), Thing("tractor", "🚜", "جَرّار", "Tractor"), "المُزارِعُ يَقودُ الجَرّار", "The farmer drives a tractor"),
+        Link(Thing("teacher", "👨‍🏫", "مُعَلِّم", "Teacher"), Thing("books", "📚", "كُتُب", "Books"), "المُعَلِّمُ يَقْرَأُ الكُتُب", "The teacher reads books"),
+        Link(Thing("police officer", "👮", "شُرْطِيّ", "Police officer"), Thing("police car", "🚓", "سَيّارَةُ الشُّرْطَة", "Police car"), "الشُّرْطِيُّ يَقودُ سَيّارَةَ الشُّرْطَة", "The police officer drives a police car"),
+        Link(Thing("astronaut", "👨‍🚀", "رائِدُ الفَضاء", "Astronaut"), Thing("rocket", "🚀", "صاروخ", "Rocket"), "رائِدُ الفَضاءِ يَرْكَبُ الصّاروخ", "The astronaut flies in a rocket"),
+        Link(Thing("painter", "👨‍🎨", "رَسّام", "Painter"), Thing("paints", "🎨", "أَلْوان", "Paints"), "الرَّسّامُ يَرْسُمُ بِالأَلْوان", "The painter paints with colors"),
+        Link(Thing("builder", "👷", "بَنّاء", "Builder"), Thing("hammer", "🔨", "مِطْرَقَة", "Hammer"), "البَنّاءُ يَعْمَلُ بِالمِطْرَقَة", "The builder works with a hammer")
+    )
+
+    // ── two things of one colour ──
+    private val sameColour = listOf(
+        Link(Thing("strawberry", "🍓", "فَراوْلَة", "Strawberry"), Thing("fire truck", "🚒", "سَيّارَةُ الإِطْفاء", "Fire truck"), "لَوْنُهُما أَحْمَر", "Both are red"),
+        Link(Thing("banana", "🍌", "مَوْز", "Banana"), Thing("chick", "🐤", "صوص", "Chick"), "لَوْنُهُما أَصْفَر", "Both are yellow"),
+        Link(Thing("frog", "🐸", "ضِفْدَع", "Frog"), Thing("broccoli", "🥦", "بُروكُلي", "Broccoli"), "لَوْنُهُما أَخْضَر", "Both are green"),
+        Link(Thing("carrot", "🥕", "جَزَر", "Carrot"), Thing("basketball", "🏀", "كُرَةُ السَّلَّة", "Basketball"), "لَوْنُهُما بُرْتُقالِيّ", "Both are orange"),
+        Link(Thing("whale", "🐳", "حوت", "Whale"), Thing("trousers", "👖", "بَنْطَلون", "Trousers"), "لَوْنُهُما أَزْرَق", "Both are blue"),
+        Link(Thing("grapes", "🍇", "عِنَب", "Grapes"), Thing("eggplant", "🍆", "باذِنْجان", "Eggplant"), "لَوْنُهُما بَنَفْسَجِيّ", "Both are purple"),
+        Link(Thing("flower", "🌸", "زَهْرَة", "Flower"), Thing("ribbon", "🎀", "شَريطَة", "Ribbon"), "لَوْنُهُما وَرْدِيّ", "Both are pink")
+    )
+
     fun links(kind: MatchKind): List<Link> = when (kind) {
         MatchKind.ANIMAL_FOOD -> food
         MatchKind.FOOD_SOURCE -> source
         MatchKind.MOTHER_BABY -> babies
         MatchKind.ANIMAL_HOME -> homes
         MatchKind.SHADOW -> shadows
+        MatchKind.OPPOSITE -> opposites
+        MatchKind.JOB_TOOL -> jobs
+        MatchKind.SAME_COLOR -> sameColour
         else -> emptyList()
     }
 
@@ -121,11 +159,14 @@ object ConnectContent {
     /** [count] random pairs for one board. No picture appears twice on the same side. */
     fun pairs(kind: MatchKind, pictures: List<QuizCard>, count: Int, random: Random): List<MatchPair> =
         links(kind).shuffled(random).take(count).map {
-            MatchPair(prefix(kind) + linkKey(it), card(it.left, pictures), card(it.right, pictures, shadow = kind == MatchKind.SHADOW))
+            // a photo could have another colour (a green apple), so the colour game keeps its own pictures
+            val photos = if (kind == MatchKind.SAME_COLOR) emptyList() else pictures
+            MatchPair(prefix(kind) + linkKey(it), card(it.left, photos), card(it.right, photos, shadow = kind == MatchKind.SHADOW))
         }
 
-    /** Every card the quiz can show, for the sticker album. */
+    /** Every card the Connect quiz and the Thinking games can show, for the sticker album. */
     fun allCards(pictures: List<QuizCard>): List<QuizCard> =
         MatchKind.CONNECT.filter { it != MatchKind.SHADOW }.flatMap { links(it) }.flatMap { listOf(it.left, it.right) }
+            .plus(BrainContent.things)
             .distinctBy { it.key }.map { card(it, pictures) }
 }

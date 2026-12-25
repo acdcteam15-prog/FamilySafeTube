@@ -50,9 +50,17 @@ object SyncEngine {
     fun getLocalFiles(context: Context, category: String): List<File> {
         val prefix = "${category.lowercase().trim()}_"
         val files  = context.filesDir.listFiles()
-            ?.filter { it.name.lowercase().startsWith(prefix) } ?: emptyList()
+            // ".tmp" is a download that has not finished: not a file anyone may use or count
+            ?.filter { it.name.lowercase().startsWith(prefix) && !it.name.endsWith(".tmp") } ?: emptyList()
         Log.d(TAG, "getLocalFiles: cat='$category' found=${files.size}")
         return files
+    }
+
+    /** False when the phone has no internet connection at all (a queued sync is then waiting, not running). */
+    fun isOnline(context: Context): Boolean {
+        val cm   = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     private fun isWifiConnected(context: Context): Boolean {

@@ -42,6 +42,7 @@ class FamilySafeTubeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppGraph.init(this)
+        VolumeGuard.install(this)             // the parent's volume limit, while the app is on screen
         UpdateCheckWorker.schedule(this)      // looks for a new build twice a day (keeps the existing schedule)
     }
 }

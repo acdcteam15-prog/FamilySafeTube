@@ -134,4 +134,15 @@ class QuizMatchTest {
         s = s.tap(MatchSide.LEFT, ids[1]).first.tap(MatchSide.RIGHT, ids[2]).first             // wrong
         assertEquals(setOf(ids[0]), s.solved); assertEquals(1, s.mistakes)
     }
+
+    @Test fun soundGame_neverHasTwoAnimalsWithTheSameSound() {
+        val twins = listOf(obj("dog", "كلب", "Dog", "dog"), obj("puppy", "جرو", "Puppy", "dog"), obj("cat", "قطة", "Cat", "cat"))
+        val seen = HashSet<String>()
+        repeat(100) { seed ->
+            val b = MatchBuilder.build(MatchKind.SOUND_PICTURE, twins, letters, nums, counts, QuizLang.AR, 4, Random(seed))!!
+            assertEquals(2, b.pairs.size)
+            b.pairs.forEach { seen.add(it.right.id) }
+        }
+        assertEquals(3, seen.size)          // the puppy gets its turn too
+    }
 }

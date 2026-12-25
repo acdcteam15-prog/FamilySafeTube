@@ -57,8 +57,7 @@ fun StickerAlbumDialog(cards: List<QuizCard>, lang: QuizLang, onDismiss: () -> U
     val order = remember(enabled, collected) { StickerAlbum.albumOrder(enabled, collected) }
     val progress = remember(enabled, collected) { StickerAlbum.progress(collected, enabled.map { it.id }.toSet()) }
 
-    val audio = remember { QuizAudio(ctx) }
-    DisposableEffect(Unit) { onDispose { audio.release() } }
+    val audio = rememberQuizAudio()
     val lockedLabel = stringResource(R.string.album_locked)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

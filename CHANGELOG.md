@@ -1,4 +1,4 @@
-# FamilySafeTube — changelog (phases 1–23)
+# FamilySafeTube — changelog (phases 1–25)
 
 Details per phase are in `docs/changes/`.
 
@@ -28,6 +28,7 @@ Details per phase are in `docs/changes/`.
 | 22 | New picture categories from Drive folders | Any folder you add inside Offline/Images is now a category, named like the folder, listed alphabetically (Other last) with its picture count, and its pictures are used by the quiz and the matching game. If you delete a folder in Drive the phone does not delete its pictures: Settings asks, per folder, to remove them or keep them |
 | 23 | Simpler Settings, shuffle, video picker | Settings is a short menu of pages; offline videos shuffle (on by default); choose a video from pictures; every home card can be shown or hidden (YouTube hidden by default); sync status card; update downloads run in the background and resume where they stopped |
 | 24 | Connect quiz, mixed folders | New Connect quiz (animal and food, food and source, mother and baby, homes, shadows): draw a line or tap, with spoken sentences in Arabic or English; quiz choices now come from different picture folders; drag-to-draw lines in the matching game too; hints after misses or a pause |
+| 25 | New Settings, thinking games, new home screen | Settings is full screen, saves by itself and needs no typing; six thinking games (colours, shapes, how many, odd one out, what comes next, memory) and three more Connect games; big home tiles under a sky that follows the time of day, "Surprise me"; volume limit; about 20 bugs fixed, among them two that could freeze the quiz and one that let YouTube leave the list |
 
 Tests: 86 JVM unit tests (time rules, schedule, PIN, lockout, navigation policy, usage repository, settings form,
 remote settings, JSON parser, quiz rules, wind-down).

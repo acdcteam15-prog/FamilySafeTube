@@ -132,8 +132,7 @@ fun QuizScreen(cards: List<QuizCard>, onExit: () -> Unit) {
         PraisePicker.pick(praise.clipsFor(event), lastClip[event])?.also { lastClip[event] = it }
     // The celebration (Settings > Celebration): a sound, then a voice, after a right answer and at the end of a round.
     val celebrationVoice = remember { CelebrationVoice(CelebrationStore.load(), praise, lang) }
-    val audio = remember { QuizAudio(ctx) }
-    DisposableEffect(Unit) { onDispose { audio.release() } }
+    val audio = rememberQuizAudio()
 
     val stats = remember { QuizRepository.stats().toMutableMap() }
     val recent = remember { mutableListOf<String>() }
@@ -239,9 +238,11 @@ fun QuizScreen(cards: List<QuizCard>, onExit: () -> Unit) {
             }
         } else {
             misses++
+            val tap = interaction
             wrongIds = wrongIds + card.id
             message = ctx.getString(R.string.quiz_try_again)
-            val hint = { audio.play(QuizAudioPlan.hintFor(q, lang)) }   // gently repeat what was asked
+            // gently repeat what was asked, unless the child already tapped again (it would cut off the celebration)
+            val hint = { if (question === q && !locked && interaction == tap) audio.play(QuizAudioPlan.hintFor(q, lang)) }
             val clip = praiseClip(PraiseEvent.TRY_AGAIN)
             if (clip != null) {
                 audio.play(listOf(AudioStep.RecordedFile(clip))) { scope.launch { delay(250); hint() } }
@@ -307,8 +308,11 @@ fun QuizScreen(cards: List<QuizCard>, onExit: () -> Unit) {
                                 .background(Brand.AccentBlue)
                                 .semantics { contentDescription = replayLabel }
                                 .clickable(role = Role.Button) {
-                                    interaction++
-                                    audio.play(QuizAudioPlan.promptFor(q, lang))
+                                    // not during the celebration: it would stop the step that opens the next question
+                                    if (!locked && !roundOver) {
+                                        interaction++
+                                        audio.play(QuizAudioPlan.promptFor(q, lang))
+                                    }
                                 },
                             contentAlignment = Alignment.Center
                         ) { Text("🔊", fontSize = 34.sp, modifier = Modifier.clearAndSetSemantics { }) }

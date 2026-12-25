@@ -79,8 +79,7 @@ fun QuizEditorDialog(onDismiss: () -> Unit) {
     var showPraise by remember { mutableStateOf(false) }
     var showFamily by remember { mutableStateOf(false) }
 
-    val audio = remember { QuizAudio(ctx) }
-    DisposableEffect(Unit) { onDispose { audio.release() } }
+    val audio = rememberQuizAudio()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(

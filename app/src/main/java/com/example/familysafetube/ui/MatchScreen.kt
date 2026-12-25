@@ -9,10 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,15 +23,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -102,6 +96,9 @@ private fun kindTitle(kind: MatchKind?): Int = when (kind) {
     MatchKind.MOTHER_BABY -> R.string.connect_baby
     MatchKind.ANIMAL_HOME -> R.string.connect_home
     MatchKind.SHADOW -> R.string.connect_shadow
+    MatchKind.OPPOSITE -> R.string.connect_opposite
+    MatchKind.JOB_TOOL -> R.string.connect_job
+    MatchKind.SAME_COLOR -> R.string.connect_color
     MatchKind.LETTER_OBJECT, MatchKind.NUMBER_COUNT, MatchKind.SOUND_PICTURE -> R.string.match_subtitle
     null -> R.string.connect_surprise
 }
@@ -112,6 +109,9 @@ private fun kindEmoji(kind: MatchKind?): String = when (kind) {
     MatchKind.MOTHER_BABY -> "🐣"
     MatchKind.ANIMAL_HOME -> "🏠"
     MatchKind.SHADOW -> "👤"
+    MatchKind.OPPOSITE -> "🌗"
+    MatchKind.JOB_TOOL -> "👷"
+    MatchKind.SAME_COLOR -> "🎨"
     else -> "🎲"
 }
 
@@ -129,8 +129,7 @@ fun MatchScreen(cards: List<QuizCard>, onExit: () -> Unit, connect: Boolean = fa
     val scope = rememberCoroutineScope()
     val lang = remember { QuizRepository.language() }
     val level = remember { QuizRepository.level() }
-    val audio = remember { QuizAudio(ctx) }
-    DisposableEffect(Unit) { onDispose { audio.release() } }
+    val audio = rememberQuizAudio()
 
     val praise = remember { QuizRepository.praise() }
     val lastClip = remember { HashMap<PraiseEvent, String>() }
@@ -200,7 +199,8 @@ fun MatchScreen(cards: List<QuizCard>, onExit: () -> Unit, connect: Boolean = fa
         MatchKind.NUMBER_COUNT -> listOf(nameStep(pair.left))
         MatchKind.SOUND_PICTURE -> listOfNotNull(nameStep(pair.right), QuizAudioPlan.soundStep(pair.right))
         MatchKind.SHADOW -> listOfNotNull(nameStep(pair.left), QuizAudioPlan.soundStep(pair.left))
-        MatchKind.ANIMAL_FOOD, MatchKind.FOOD_SOURCE, MatchKind.MOTHER_BABY, MatchKind.ANIMAL_HOME -> {
+        MatchKind.ANIMAL_FOOD, MatchKind.FOOD_SOURCE, MatchKind.MOTHER_BABY, MatchKind.ANIMAL_HOME,
+        MatchKind.OPPOSITE, MatchKind.JOB_TOOL, MatchKind.SAME_COLOR -> {
             val names = listOf(nameStep(pair.left), nameStep(pair.right))
             val sentence = ConnectContent.sentence(kind, pair.id, lang)
             // the parent's own recordings win over the phone voice reading the sentence
@@ -353,35 +353,17 @@ fun MatchScreen(cards: List<QuizCard>, onExit: () -> Unit, connect: Boolean = fa
     }
 }
 
-/** The Connect quiz menu: six big picture buttons. */
+/** The Connect quiz menu: big picture buttons, one per game, and "surprise me". */
 @Composable
 private fun ConnectMenu(lang: QuizLang, onPick: (MatchKind?) -> Unit) {
     val ctx = LocalContext.current
     val entries: List<MatchKind?> = MatchKind.CONNECT + listOf(null)
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        entries.chunked(2).forEachIndexed { rowIndex, row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEachIndexed { i, kind ->
-                    val title = spoken(ctx, lang, kindTitle(kind))
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(LINE_COLORS[(rowIndex * 2 + i) % LINE_COLORS.size])
-                            .clickable { onPick(kind) }
-                            .padding(vertical = 20.dp, horizontal = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(kindEmoji(kind), fontSize = 56.sp, modifier = Modifier.clearAndSetSemantics { })
-                        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    }
-                }
-            }
-        }
-    }
+    GameMenu(entries.mapIndexed { i, kind ->
+        TileSpec(
+            kindEmoji(kind), spoken(ctx, lang, kindTitle(kind)),
+            if (kind == null) Brand.SurpriseBrush else Brand.MenuBrushes[i % Brand.MenuBrushes.size]
+        ) { onPick(kind) }
+    })
 }
 
 /**

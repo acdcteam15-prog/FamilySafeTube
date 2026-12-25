@@ -40,7 +40,7 @@ You set this up **once** in Google Cloud (https://console.cloud.google.com):
    Nothing from this client is pasted anywhere: Google matches it by package + signing key.
    If you also run debug builds from Android Studio, add a second Android client with the debug key's SHA-1.
 
-On each phone: *Settings (parent PIN) > Google Drive > Sign in with Google*, then **Create missing folders** (or make them yourself), then put the videos and pictures in them.
+On each phone: *Settings (parent PIN) > Drive and sync > Sign in with Google*, then **Create missing folders** (or make them yourself), then put the videos and pictures in them.
 The phone needs Google Play services (all normal Android phones have it).
 
 **Folder layout** (in My Drive, names not case-sensitive): `Offline` (videos, `Youtube.txt`, `settings.json`) and `Offline/Images/` with `Animals`, `Letters`, `Other`, `Veg&fruits`.

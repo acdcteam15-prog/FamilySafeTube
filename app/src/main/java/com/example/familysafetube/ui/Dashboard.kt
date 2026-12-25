@@ -20,8 +20,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.familysafetube.AppGraph
+import com.example.familysafetube.ConnectContent
 import com.example.familysafetube.DayUsage
 import com.example.familysafetube.Policy
 import com.example.familysafetube.LevelAdvisor
@@ -73,7 +78,9 @@ fun DashboardDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val data = remember {
         val files = ctx.filesDir.listFiles()
-        val summary = QuizProgress.summarize(QuizRepository.loadCards(ctx), QuizRepository.stats())
+        val cards = QuizRepository.loadCards(ctx)
+        val album = (cards + ConnectContent.allCards(cards)).distinctBy { it.id }          // the same album the games show
+        val summary = QuizProgress.summarize(cards, QuizRepository.stats())
         DashboardData(
             week = AppGraph.usage.history(7),
             today = AppGraph.usage.categoriesToday(),
@@ -88,7 +95,7 @@ fun DashboardDialog(onDismiss: () -> Unit) {
             levelAdvice = LevelAdvisor.suggest(QuizRepository.level(), summary),
             stickers = StickerAlbum.progress(
                 QuizRepository.stickers(),
-                QuizRepository.loadCards(ctx).filter { it.enabled }.map { it.id }.toSet()
+                album.filter { it.enabled }.map { it.id }.toSet()
             )
         )
     }
@@ -145,8 +152,9 @@ fun DashboardDialog(onDismiss: () -> Unit) {
                     )
 
                     Spacer(Modifier.height(16.dp))
-                    Text(stringResource(R.string.dash_files), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text(
+                    var showFiles by remember { mutableStateOf(false) }          // can be hundreds of names
+                    TextButton(onClick = { showFiles = !showFiles }) { Text(stringResource(R.string.dash_files) + if (showFiles) "  ▲" else "  ▼") }
+                    if (showFiles) Text(
                         if (data.fileNames.isEmpty()) stringResource(R.string.dash_no_files) else data.fileNames.joinToString("\n"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp
                     )

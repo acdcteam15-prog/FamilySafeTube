@@ -27,6 +27,10 @@ object ImageCategoryStore {
     fun count(ctx: Context, id: String): Int =
         SyncEngine.getLocalFiles(ctx, id).count { it.extension.lowercase() in PICTURE_EXTENSIONS && !it.name.endsWith(".tmp") }
 
+    /** One picture of the category for its tile ("" when there is none). */
+    fun cover(ctx: Context, id: String): String =
+        SyncEngine.getLocalFiles(ctx, id).filter { it.extension.lowercase() in PICTURE_EXTENSIONS }.minByOrNull { it.name }?.absolutePath.orEmpty()
+
     /** Every category in screen order (alphabetical, Other last) with its picture count. */
     fun rows(ctx: Context): List<CategoryRow> {
         val book = load()

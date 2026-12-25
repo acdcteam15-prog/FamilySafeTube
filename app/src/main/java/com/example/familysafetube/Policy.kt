@@ -29,12 +29,15 @@ object Policy {
             bedStart = TimeRules.parseMinutes(settings.getOr(Keys.BEDTIME_START, "20:00")) ?: DEFAULT_BED_START,
             bedEnd = TimeRules.parseMinutes(settings.getOr(Keys.BEDTIME_END, "07:00")) ?: DEFAULT_BED_END
         )
+        val bedtimeOn = settings.getOr(Keys.BEDTIME_ENABLED, true)
         val weekend = if (settings.getOr(Keys.WEEKEND_ENABLED, false)) DayRules(
             limitMins = settings.getOr(Keys.WEEKEND_LIMIT, weekday.limitMins).coerceAtLeast(1),
             bedStart = TimeRules.parseMinutes(settings.getOr(Keys.WEEKEND_BED_START, "")) ?: weekday.bedStart,
             bedEnd = TimeRules.parseMinutes(settings.getOr(Keys.WEEKEND_BED_END, "")) ?: weekday.bedEnd
         ) else null
-        return ScheduleConfig(weekday, weekend, Schedule.parseDays(settings.getOr(Keys.WEEKEND_DAYS, "")))
+        // start == end means "no bedtime" (see Schedule); the parent's times stay stored for when it is switched on again
+        fun DayRules.orNoBedtime() = if (bedtimeOn) this else copy(bedEnd = bedStart)
+        return ScheduleConfig(weekday.orNoBedtime(), weekend?.orNoBedtime(), Schedule.parseDays(settings.getOr(Keys.WEEKEND_DAYS, "")))
     }
 
     /** True during the configured bedtime window, ignoring any extension the parent granted. */

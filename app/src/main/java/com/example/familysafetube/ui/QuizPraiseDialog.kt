@@ -67,8 +67,7 @@ fun PraiseVoicesDialog(onDismiss: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     val praise: PraiseSet = remember(revision) { QuizRepository.praise() }
 
-    val audio = remember { QuizAudio(ctx) }
-    DisposableEffect(Unit) { onDispose { audio.release() } }
+    val audio = rememberQuizAudio()
 
     var autoStopTick by remember { mutableIntStateOf(0) }          // bumped when the 8 s cap ends a recording
     val recorder = remember { QuizRecorder(ctx, onMaxReached = { autoStopTick++ }) }

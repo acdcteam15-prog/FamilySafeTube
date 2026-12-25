@@ -30,6 +30,10 @@ class QuizAudio(private val context: Context) {
     private val utteranceDone = HashMap<String, () -> Unit>()
     private var utteranceCounter = 0
     private var generation = 0
+    /** What is being played, so [pause] / [resume] can continue it (and its "finished" callback is never lost). */
+    private class Plan(val steps: List<AudioStep>, val index: Int, val onDone: () -> Unit)
+    private var current: Plan? = null
+    private var paused = false
     private var player: MediaPlayer? = null
     private val tracks = ArrayList<AudioTrack>()
 
@@ -74,17 +78,37 @@ class QuizAudio(private val context: Context) {
     fun play(steps: List<AudioStep>, onDone: () -> Unit = {}) {
         stopPlayback()
         val gen = ++generation
+        if (paused) { current = Plan(steps, 0, onDone); return }     // the screen is not visible: play it on return
         playFrom(steps, 0, gen, onDone)
     }
 
     fun stop() {
         generation++
+        current = null
         stopPlayback()
+    }
+
+    /** The app went to the background (or the screen turned off): be silent, but remember where we were. */
+    fun pause() {
+        if (paused) return
+        paused = true
+        generation++
+        stopPlayback()
+        tracks.forEach { try { it.pause(); it.flush() } catch (_: Exception) {} }
+    }
+
+    /** Back on screen: say the interrupted step again and carry on. */
+    fun resume() {
+        if (!paused) return
+        paused = false
+        val plan = current ?: return
+        playFrom(plan.steps, plan.index, ++generation, plan.onDone)
     }
 
     private fun playFrom(steps: List<AudioStep>, index: Int, gen: Int, onDone: () -> Unit) {
         if (gen != generation) return
-        if (index >= steps.size) { onDone(); return }
+        if (index >= steps.size) { current = null; onDone(); return }
+        current = Plan(steps, index, onDone)
         val next = { playFrom(steps, index + 1, gen, onDone) }
         when (val step = steps[index]) {
             is AudioStep.Tts -> speak(step, gen, next)
@@ -100,8 +124,10 @@ class QuizAudio(private val context: Context) {
     private fun speak(step: AudioStep.Tts, gen: Int, done: () -> Unit) {
         val engine = tts
         if (engine == null || ttsFailed || step.text.isBlank()) { done(); return }
+        var started = false
         val run = { ready: Boolean ->
-            if (gen == generation) {
+            if (gen == generation && !started) {
+                started = true
                 if (!ready) {
                     done()
                 } else {
@@ -113,12 +139,22 @@ class QuizAudio(private val context: Context) {
                         engine.setSpeechRate(step.rate)
                         val id = "quiz-${++utteranceCounter}"
                         utteranceDone[id] = { if (gen == generation) done() }
-                        engine.speak(step.text, TextToSpeech.QUEUE_FLUSH, null, id)
+                        if (engine.speak(step.text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
+                            utteranceDone.remove(id)?.invoke()
+                        } else {
+                            // Some voices never report that they finished; the game must not wait for them forever.
+                            handler.postDelayed({ utteranceDone.remove(id)?.invoke() }, VoiceTimeout.ms(step.text, step.rate))
+                        }
                     }
                 }
             }
         }
-        if (ttsReady) run(true) else whenTtsReady.add(run)
+        if (ttsReady) {
+            run(true)
+        } else {
+            whenTtsReady.add(run)
+            handler.postDelayed({ run(false) }, VoiceTimeout.START_MS)      // the voice never started: go on without it
+        }
     }
 
     private fun playFile(file: File, gen: Int, done: () -> Unit) {
@@ -172,7 +208,6 @@ class QuizAudio(private val context: Context) {
     }
 
     // ── feedback sounds (synthesised, no assets) ─────────────────────────────
-    fun cheer() = playTone(ToneSynth.CHEER)
     fun oops() = playTone(ToneSynth.OOPS)
 
     private fun playTone(notes: List<Note>) = playPcm(ToneSynth.render(notes), ToneSynth.durationMs(notes))
@@ -186,6 +221,7 @@ class QuizAudio(private val context: Context) {
     }
 
     private fun playPcm(pcm: ShortArray, durationMs: Int) {
+        if (paused) return
         try {
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
@@ -218,6 +254,7 @@ class QuizAudio(private val context: Context) {
 
     fun release() {
         generation++
+        current = null
         handler.removeCallbacksAndMessages(null)
         stopPlayback()
         whenTtsReady.clear()

@@ -36,6 +36,10 @@ data class MainUiState(
     val matchVisible: Boolean = true,
     /** The Connect quiz card. */
     val connectVisible: Boolean = true,
+    /** The Thinking games card. */
+    val playVisible: Boolean = true,
+    /** The child's name for the greeting ("" = none), as typed in Settings > Child and celebration. */
+    val childName: String = "",
     /** Not NONE: the whole app is covered by the lock screen (time is up, bedtime, or the parent pressed "Lock now"). */
     val lock: LockKind = LockKind.NONE
 )
@@ -50,6 +54,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(
         MainUiState(
             lock = Policy.lockKind(app),
+            childName = childName(),
             youtubeVisible = AppGraph.settings.getOr(Keys.CARD_YOUTUBE, false),
             videosVisible = AppGraph.settings.getOr(Keys.CARD_VIDEOS, true),
             imagesVisible = AppGraph.settings.getOr(Keys.CARD_IMAGES, true)
@@ -68,7 +73,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() {
         // Update the lock first and synchronously: coming back to a locked app must not show the home screen even for a moment.
         _ui.value = _ui.value.copy(lock = Policy.lockKind(getApplication<Application>()))
-        syncFailed = false
         viewModelScope.launch {
             counts = withContext(Dispatchers.IO) { readCounts() }
             publish()
@@ -77,6 +81,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** User tapped SYNC. */
     fun onSyncRequested() {
+        syncFailed = false
         syncText = getApplication<Application>().getString(R.string.sync_connecting)
         publish()
     }
@@ -103,6 +108,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val total    = progress.getInt(SyncWorker.KEY_PROGRESS_TOTAL, 0)
             val ctx = getApplication<Application>()
             syncText = when {
+                // queued but not started: without a connection it is waiting, not running
+                running.state == WorkInfo.State.ENQUEUED && !SyncEngine.isOnline(ctx) -> ctx.getString(R.string.sync_wait_net)
                 text != null && total > 0 -> ctx.getString(R.string.sync_progress, text, current, total)
                 text != null              -> text
                 else                      -> ctx.getString(R.string.sync_running)
@@ -113,9 +120,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         syncText = null
         when (infos.maxByOrNull { it.state.ordinal }?.state) {
             WorkInfo.State.FAILED -> { refresh(); syncFailed = true; publish() }
-            else                  -> refresh()
+            else                  -> { syncFailed = false; refresh() }
         }
     }
+
+    /** On screen the name is shown without vowel marks (they are only there to help the voice). */
+    private fun childName(): String =
+        ArabicMarks.strip(CelebrationSettings.cleanName(AppGraph.settings.getOr(Keys.CELEB_NAME, "")))
 
     // ── internals ────────────────────────────────────────────────────────────
     private fun publish() {
@@ -141,6 +152,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             imagesVisible = AppGraph.settings.getOr(Keys.CARD_IMAGES, true),
             matchVisible = AppGraph.settings.getOr(Keys.MATCH_ENABLED, true),
             connectVisible = AppGraph.settings.getOr(Keys.CONNECT_ENABLED, true),
+            playVisible = AppGraph.settings.getOr(Keys.PLAY_ENABLED, true),
+            childName = childName(),
             lock         = Policy.lockKind(ctx),
             quiz         = when {
                 !AppGraph.settings.getOr(Keys.QUIZ_ENABLED, true) -> QuizState.HIDDEN

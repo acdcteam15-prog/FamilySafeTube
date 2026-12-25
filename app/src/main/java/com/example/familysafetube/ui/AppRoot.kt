@@ -6,8 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.example.familysafetube.ConnectContent
 import com.example.familysafetube.LockKind
 import com.example.familysafetube.MainUiState
+import com.example.familysafetube.Policy
+import com.example.familysafetube.QuizRepository
+import com.example.familysafetube.QuizState
 
 /** Where the parent currently is. Screens opened from Settings are drawn on top of it, so Settings keeps its state. */
 private sealed interface Flow {
@@ -20,6 +25,7 @@ private sealed interface Flow {
     data object Dashboard : Flow
     data object QuizEditor : Flow
     data object Picker : Flow
+    data object Album : Flow
     /** [fromSettings]: closing returns to Settings (otherwise to the home screen). */
     data class Updates(val fromSettings: Boolean) : Flow
     /** After the PIN on a time-up / bedtime lock: add minutes, open Settings, or stay locked. */
@@ -28,7 +34,7 @@ private sealed interface Flow {
     data object LockChoice : Flow
 }
 
-private enum class GateNext { SETTINGS, RESET_TIMER, UPDATES, UNLOCK }
+private enum class GateNext { SETTINGS, UPDATES, UNLOCK }
 
 /** Everything the Activity does for the UI (intents, toasts that need Policy, sync). */
 interface HomeActions : DriveUi {
@@ -41,9 +47,15 @@ interface HomeActions : DriveUi {
     fun openQuiz()
     fun openMatch()
     fun openConnect()
+    /** The Thinking games. */
+    fun openPlay()
+    /** Straight into the videos, without the picture list (for "Surprise me"). */
+    fun playVideos()
     fun resetTimer()
+    fun addExtraTime(minutes: Int)
     fun clearStorage()
-    fun settingsSaved()
+    /** The parent left Settings (every change is already stored). */
+    fun settingsClosed()
     /** Cover the whole app with the lock screen: [minutes] > 0 for that long, 0 until the parent opens it. */
     fun lockNow(minutes: Int)
     /** Open the lock after the PIN: a manual lock simply opens; otherwise [minutes] of extra time are added. */
@@ -56,10 +68,13 @@ fun AppRoot(
     actions: HomeActions,
     /** The update notification was tapped: go to the parental PIN, then the update screen. */
     openUpdates: Boolean = false,
+    /** A new number closes the parent screens (the app was in the background for a while). */
+    parentTimeout: Int = 0,
     onOpenUpdatesHandled: () -> Unit = {}
 ) {
     var flow by remember { mutableStateOf<Flow>(Flow.None) }
     val close = { flow = Flow.None }
+    val closeSettings = { actions.settingsClosed(); flow = Flow.None }
     var settingsPage by remember { mutableStateOf<SettingsPage?>(null) }
 
     LaunchedEffect(openUpdates) {
@@ -69,6 +84,8 @@ fun AppRoot(
         }
     }
 
+    LaunchedEffect(parentTimeout) { if (parentTimeout > 0) flow = Flow.None }
+
     // When the lock switches on, whatever parent dialog was open is closed: the lock covers everything.
     var wasLocked by remember { mutableStateOf(state.lock != LockKind.NONE) }
     LaunchedEffect(state.lock) {
@@ -77,42 +94,47 @@ fun AppRoot(
         wasLocked = locked
     }
 
-    if (state.lock != LockKind.NONE) {
-        // Nothing of the app is shown while locked, only a padlock. The parent check (phone lock, PIN or maths) opens it.
-        LockOverlay(onTap = { flow = Flow.Gate(GateNext.UNLOCK) })
-    } else {
-        HomeScreen(
-            state = state,
-            onSync = actions::sync,
-            onYoutube = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_YOUTUBE)) actions.openYoutube() },
-            onOffline = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_VIDEOS)) actions.openOffline() },
-            onImages = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_IMAGES)) flow = Flow.Picker },
-            onQuiz = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_IMAGES)) actions.openQuiz() },
-            onMatch = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_IMAGES)) actions.openMatch() },
-            onConnect = { if (actions.tryOpen(com.example.familysafetube.Policy.CAT_IMAGES)) actions.openConnect() },
-            onUpdates = { flow = Flow.Gate(GateNext.UPDATES) },
-            onSettings = { flow = Flow.Gate(GateNext.SETTINGS) },
-            onResetTimer = { flow = Flow.Gate(GateNext.RESET_TIMER) },
-            onLockNow = { flow = Flow.LockChoice }
-        )
-    }
-
-    // Stays composed under the screens it opens, so the page and any unsaved changes are still there on return.
+    // Stays composed under the screens it opens, so the open page is still there on return.
     val inSettings = when (val f = flow) {
         Flow.Settings, Flow.PinMenu, Flow.PinCreate, Flow.ClearConfirm, Flow.Dashboard, Flow.QuizEditor -> true
         is Flow.Updates -> f.fromSettings
         else -> false
     }
-    if (inSettings) SettingsDialog(
+
+    if (state.lock != LockKind.NONE) {
+        // Nothing of the app is shown while locked, only a padlock. The parent check (phone lock, PIN or maths) opens it.
+        if (!inSettings) LockOverlay(onTap = { flow = Flow.Gate(GateNext.UNLOCK) })
+    } else {
+        // Settings covers the whole screen, so the home screen is not drawn behind it.
+        if (!inSettings) HomeScreen(
+            state = state,
+            onSync = actions::sync,
+            onYoutube = { if (actions.tryOpen(Policy.CAT_YOUTUBE)) actions.openYoutube() },
+            onOffline = { if (actions.tryOpen(Policy.CAT_VIDEOS)) actions.openOffline() },
+            onImages = { if (actions.tryOpen(Policy.CAT_IMAGES)) flow = Flow.Picker },
+            onQuiz = { if (actions.tryOpen(Policy.CAT_IMAGES)) actions.openQuiz() },
+            onMatch = { if (actions.tryOpen(Policy.CAT_IMAGES)) actions.openMatch() },
+            onConnect = { if (actions.tryOpen(Policy.CAT_IMAGES)) actions.openConnect() },
+            onPlay = { if (actions.tryOpen(Policy.CAT_IMAGES)) actions.openPlay() },
+            onSurprise = { openSurprise(state, actions) },
+            onAlbum = { flow = Flow.Album },
+            onUpdates = { flow = Flow.Gate(GateNext.UPDATES) },
+            onSettings = { flow = Flow.Gate(GateNext.SETTINGS) },
+            onLockNow = { flow = Flow.LockChoice }
+        )
+    }
+
+    if (inSettings) SettingsScreen(
         page = settingsPage,
         onPage = { settingsPage = it },
-        onDismiss = close,
-        onSaved = { actions.settingsSaved(); flow = Flow.None },
+        onClose = closeSettings,
         onPin = { flow = Flow.PinMenu },
         onClearStorage = { flow = Flow.ClearConfirm },
         onDashboard = { flow = Flow.Dashboard },
         onQuizEditor = { flow = Flow.QuizEditor },
         onUpdates = { flow = Flow.Updates(fromSettings = true) },
+        onResetTimer = actions::resetTimer,
+        onExtraTime = actions::addExtraTime,
         drive = actions
     )
 
@@ -123,7 +145,6 @@ fun AppRoot(
             onSuccess = {
                 when (f.then) {
                     GateNext.SETTINGS -> { settingsPage = null; flow = Flow.Settings }
-                    GateNext.RESET_TIMER -> { actions.resetTimer(); flow = Flow.None }
                     GateNext.UPDATES -> flow = Flow.Updates(fromSettings = false)
                     GateNext.UNLOCK ->
                         if (state.lock == LockKind.MANUAL) { actions.unlock(0); flow = Flow.None } else flow = Flow.GrantTime
@@ -163,9 +184,28 @@ fun AppRoot(
             onDismiss = close
         )
 
+        Flow.Album -> {
+            val ctx = LocalContext.current
+            val cards = remember { QuizRepository.loadCards(ctx).let { own -> (own + ConnectContent.allCards(own)).distinctBy { it.id } } }
+            StickerAlbumDialog(cards = cards, lang = remember { QuizRepository.language() }, onDismiss = close)
+        }
+
         Flow.Picker -> CategoryPickerDialog(
             onPick = { display, category -> flow = Flow.None; actions.openImages(display, category) },
             onDismiss = close
         )
     }
+}
+
+/** "Surprise me": one of the things that are switched on and ready, at random, within the usual limits. */
+private fun openSurprise(state: MainUiState, actions: HomeActions) {
+    val choices = buildList<Pair<String, () -> Unit>> {
+        if (state.videosVisible && state.offlineCount > 0) add(Policy.CAT_VIDEOS to actions::playVideos)
+        if (state.quiz == QuizState.READY) add(Policy.CAT_IMAGES to actions::openQuiz)
+        if (state.playVisible) add(Policy.CAT_IMAGES to actions::openPlay)
+        if (state.connectVisible) add(Policy.CAT_IMAGES to actions::openConnect)
+        if (state.matchVisible) add(Policy.CAT_IMAGES to actions::openMatch)
+    }
+    val (category, open) = choices.randomOrNull() ?: return
+    if (actions.tryOpen(category)) open()
 }

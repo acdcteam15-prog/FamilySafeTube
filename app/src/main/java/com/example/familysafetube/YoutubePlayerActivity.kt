@@ -39,13 +39,15 @@ class YoutubePlayerActivity : AppCompatActivity() {
 
     private val timerHandler  = Handler(Looper.getMainLooper())
     private val hudHandler    = Handler(Looper.getMainLooper())
-    private val checkInterval = 10_000L   // 10 s usage tick
 
     private var videoIds        = listOf<String>()
     private var shuffledIds     = listOf<String>()   // one shuffled copy per loop
     private var currentIndex    = 0
     private var isTransitioning = false
     private var hudVisible      = true
+    private var magic           : MagicTouchOverlay? = null
+    private var strays          = 0       // how often in a row the page left the list
+    private var lastStrayMs     = 0L
 
     // ── Usage ticker ────────────────────────────────────────────────────────
     // Measures real elapsed time (not fixed 10 s ticks) and re-checks bedtime, the global limit
@@ -84,6 +86,7 @@ class YoutubePlayerActivity : AppCompatActivity() {
         root.addView(hudContainer)
 
         val overlay = MagicTouchOverlay(this)
+        magic = overlay
         root.addView(overlay, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -191,6 +194,12 @@ class YoutubePlayerActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 injectCleanupCSS(view)
             }
+            // YouTube moves to another Short inside the page (its own swipe feed) without a normal navigation, so
+            // shouldOverrideUrlLoading never sees it. Any video that is not on the parent's list is left at once.
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                if (url != null && NavigationPolicy.leftTheList(url, videoIds.toSet())) returnToList()
+            }
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val req = request ?: return true
                 val url = req.url.toString()
@@ -226,6 +235,9 @@ class YoutubePlayerActivity : AppCompatActivity() {
 
         val js = """
             (function() {
+                if (window.__familySafeTube) return;       // onPageFinished can run more than once per page
+                window.__familySafeTube = true;
+                var done = false;
                 var s = document.createElement('style');
                 s.innerHTML = '$css';
                 document.head.appendChild(s);
@@ -233,7 +245,7 @@ class YoutubePlayerActivity : AppCompatActivity() {
                 // Auto-advance when video ends
                 setInterval(function() {
                     var v = document.querySelector('video');
-                    if (v && v.ended) { window.location.href = 'familysafetube://next'; }
+                    if (v && v.ended && !done) { done = true; window.location.href = 'familysafetube://next'; }
                 }, 2000);
 
                 // Remove injected ads dynamically
@@ -316,6 +328,21 @@ class YoutubePlayerActivity : AppCompatActivity() {
         }
     }
 
+    /** The page wandered off the list: stop it and play the next listed video. Gives up when nothing on the list plays. */
+    private fun returnToList() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        strays = if (now - lastStrayMs > 30_000L) 1 else strays + 1
+        lastStrayMs = now
+        webView.stopLoading()
+        if (strays > MAX_STRAYS) {
+            Toast.makeText(this, getString(R.string.yt_list_unplayable), Toast.LENGTH_LONG).show()
+            cleanUpAndExit()
+            return
+        }
+        isTransitioning = false
+        webView.post { if (!isFinishing) playNext(animate = false) }
+    }
+
     // Create a new shuffled pass through all videos
     private fun newShuffledLoop() {
         shuffledIds = videoIds.shuffled()
@@ -335,8 +362,8 @@ class YoutubePlayerActivity : AppCompatActivity() {
 
     private fun playPrevious(animate: Boolean) {
         if (isTransitioning) return
-        isTransitioning = true
         if (currentIndex > 0) {
+            isTransitioning = true         // only when a video is really loaded: loadVideo() switches it off again
             currentIndex--
             loadVideo(shuffledIds[currentIndex], slideUp = false)
         }
@@ -396,9 +423,15 @@ class YoutubePlayerActivity : AppCompatActivity() {
         finish()                   // onDestroy tears the WebView down exactly once
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        magic?.handleTouch(event)
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) Immersive.enter(this)
     }
 
+    private companion object { const val MAX_STRAYS = 8 }
 }

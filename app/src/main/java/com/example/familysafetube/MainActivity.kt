@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -17,6 +18,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
@@ -40,6 +42,10 @@ class MainActivity : AppCompatActivity(), HomeActions {
 
     /** True when the update notification was tapped: the UI then asks for the parental PIN and opens the update screen. */
     private var openUpdates by mutableStateOf(false)
+
+    /** Goes up when the app was in the background for a while: the parent screens close and ask for the parent again. */
+    private var parentTimeout by mutableIntStateOf(0)
+    private var stoppedAtMs = 0L
 
     private val liveTick = object : Runnable {
         override fun run() {
@@ -80,6 +86,7 @@ class MainActivity : AppCompatActivity(), HomeActions {
                     state = state,
                     actions = this@MainActivity,
                     openUpdates = openUpdates,
+                    parentTimeout = parentTimeout,
                     onOpenUpdatesHandled = { openUpdates = false }
                 )
             }
@@ -110,6 +117,17 @@ class MainActivity : AppCompatActivity(), HomeActions {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false)) openUpdates = true
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (stoppedAtMs != 0L && SystemClock.elapsedRealtime() - stoppedAtMs > PARENT_TIMEOUT_MS) parentTimeout++
+        stoppedAtMs = 0L
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stoppedAtMs = SystemClock.elapsedRealtime()
     }
 
     override fun onResume() {
@@ -180,6 +198,10 @@ class MainActivity : AppCompatActivity(), HomeActions {
         startActivity(Intent(this, if (picker) VideoPickerActivity::class.java else OfflinePlayerActivity::class.java))
     }
 
+    override fun playVideos() = startActivity(Intent(this, OfflinePlayerActivity::class.java))
+
+    override fun openPlay() = startActivity(Intent(this, PlayActivity::class.java))
+
     override fun openImages(displayName: String, syncCategory: String) {
         startActivity(Intent(this, ImagePlayerActivity::class.java).apply {
             putExtra("CATEGORY_NAME", displayName)
@@ -213,7 +235,16 @@ class MainActivity : AppCompatActivity(), HomeActions {
         viewModel.refresh()
     }
 
-    override fun settingsSaved() = viewModel.refresh()
+    override fun settingsClosed() {
+        viewModel.refresh()
+        tickHandler.removeCallbacks(liveTick)
+        tickHandler.postDelayed(liveTick, 1_000L)      // the limit or bedtime may have changed
+    }
+
+    override fun addExtraTime(minutes: Int) {
+        AppGraph.usage.addBonus(minutes)
+        viewModel.refresh()
+    }
 
     /** "Lock now": the whole app is covered by the lock screen for [minutes], or until the parent opens it (0). */
     override fun lockNow(minutes: Int) {
@@ -263,5 +294,7 @@ class MainActivity : AppCompatActivity(), HomeActions {
     companion object {
         /** Intent extra set by the update notification. */
         const val EXTRA_OPEN_UPDATES = "open_updates"
+        /** Settings left open for longer than this in the background must not greet the child on return. */
+        private const val PARENT_TIMEOUT_MS = 2 * 60_000L
     }
 }

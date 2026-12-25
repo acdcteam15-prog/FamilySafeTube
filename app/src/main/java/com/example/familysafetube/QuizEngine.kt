@@ -99,8 +99,20 @@ object QuizEngine {
         return folders.last()
     }
 
+    /**
+     * True when both cards would be a right answer to the same question: the same spoken name ("hen" and "chicken" are
+     * both "دجاجة", the letters B and P are both "بي") or the same animal sound (dog and puppy).
+     */
+    fun soundsLike(a: QuizCard, b: QuizCard): Boolean {
+        fun norm(s: String) = Phonics.stripMarks(s).lowercase()
+        val sound = a.soundFile ?: a.builtInSoundKey
+        return norm(a.nameAr) == norm(b.nameAr) || norm(a.nameEn) == norm(b.nameEn) ||
+            (sound != null && sound == (b.soundFile ?: b.builtInSoundKey))
+    }
+
     private fun distractors(pool: List<QuizCard>, target: QuizCard, count: Int, random: Random): List<QuizCard> {
-        val others = pool.filter { it.id != target.id }.shuffled(random)
+        val all = pool.filter { it.id != target.id }.shuffled(random)
+        val others = all.filterNot { soundsLike(it, target) }.ifEmpty { all }
         // drawn tiles (letters, numbers, dots): choices from the same deck
         if (target.art !is CardArt.Picture) {
             val sameDeck = others.filter { it.category == target.category }

@@ -1,9 +1,9 @@
 package com.example.familysafetube.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,29 +30,27 @@ fun RemovedFoldersSection() {
     var book by remember { mutableStateOf(ImageCategoryStore.load()) }
     if (book.pending.isEmpty()) return
 
-    Text(
-        stringResource(R.string.removed_folders_title),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 12.sp,
-        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
-    )
-    Text(stringResource(R.string.removed_folders_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    for (id in book.pending.sorted()) {
-        val name = ImageCategoryStore.displayName(ctx, id, book)
-        Text(
-            stringResource(R.string.removed_folder_row, name, ImageCategoryStore.count(ctx, id)),
-            fontSize = 14.sp,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                ImageCategoryStore.resolveRemoved(ctx, id, removeFromPhone = true)
-                book = ImageCategoryStore.load()
-            }) { Text(stringResource(R.string.removed_folder_remove), fontSize = 13.sp) }
-            TextButton(onClick = {
-                ImageCategoryStore.resolveRemoved(ctx, id, removeFromPhone = false)
-                book = ImageCategoryStore.load()
-            }) { Text(stringResource(R.string.removed_folder_keep), fontSize = 13.sp) }
+    SettingsGroup(stringResource(R.string.removed_folders_title)) {
+        Hint(stringResource(R.string.removed_folders_hint))
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            for (id in book.pending.sorted()) {
+                val name = ImageCategoryStore.displayName(ctx, id, book)
+                Text(
+                    stringResource(R.string.removed_folder_row, name, ImageCategoryStore.count(ctx, id)),
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        ImageCategoryStore.resolveRemoved(ctx, id, removeFromPhone = true)
+                        book = ImageCategoryStore.load()
+                    }) { Text(stringResource(R.string.removed_folder_remove), fontSize = 13.sp) }
+                    TextButton(onClick = {
+                        ImageCategoryStore.resolveRemoved(ctx, id, removeFromPhone = false)
+                        book = ImageCategoryStore.load()
+                    }) { Text(stringResource(R.string.removed_folder_keep), fontSize = 13.sp) }
+                }
+            }
         }
     }
 }

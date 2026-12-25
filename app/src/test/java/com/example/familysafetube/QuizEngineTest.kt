@@ -200,4 +200,30 @@ class QuizEngineTest {
         val s = CardStats().record(true).record(false).record(true)
         assertEquals(CardStats(shown = 3, correct = 2, wrong = 1), s)
     }
+
+    private fun named(id: String, ar: String, en: String, sound: String? = null) =
+        QuizCard(id, "/p/$id.png", en, ar, en, true, false, sound, null, null, null)
+
+    @Test fun choices_neverSoundLikeTheAnswer() {
+        val cards = listOf(
+            named("animals_hen", "دجاجة", "Hen", "hen"), named("farm_chicken", "دَجاجَة", "Chicken", "hen"),
+            named("animals_dog", "كلب", "Dog", "dog"), named("farm_puppy", "جرو", "Puppy", "dog"), named("animals_lion", "أسد", "Lion")
+        )
+        repeat(500) { seed ->
+            val q = QuizEngine.pick(cards, emptyMap(), emptyList(), 3, Random(seed), 0.5)!!
+            for (o in q.options) if (o.id != q.target.id) assertFalse("${q.target.id} / ${o.id}", QuizEngine.soundsLike(o, q.target))
+        }
+    }
+
+    @Test fun englishLettersInArabic_bAndP_areNeverTogether() {
+        repeat(800) { seed ->
+            val q = QuizEngine.pick(QuizDecks.deck(DeckId.EN_LETTERS), emptyMap(), emptyList(), 3, Random(seed))!!
+            for (o in q.options) if (o.id != q.target.id) assertFalse(o.nameAr == q.target.nameAr)
+        }
+    }
+
+    @Test fun onlyTwoCardsThatSoundAlike_stillGiveAQuestion() {
+        val q = QuizEngine.pick(listOf(named("a_hen", "دجاجة", "Hen"), named("b_chicken", "دجاجة", "Chicken")), emptyMap(), emptyList(), 2, Random(1))!!
+        assertEquals(2, q.options.size)
+    }
 }

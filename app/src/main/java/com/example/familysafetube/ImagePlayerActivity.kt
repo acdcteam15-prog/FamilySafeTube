@@ -9,19 +9,17 @@ import android.hardware.SensorManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.viewpager2.widget.ViewPager2
-import java.util.Locale
 import kotlin.math.sqrt
 
-class ImagePlayerActivity : AppCompatActivity(),
-    TextToSpeech.OnInitListener, SensorEventListener {
+class ImagePlayerActivity : AppCompatActivity(), SensorEventListener {
 
     private lateinit var viewPager    : ViewPager2
     private lateinit var usage        : UsageTracker.Session
@@ -35,8 +33,11 @@ class ImagePlayerActivity : AppCompatActivity(),
 
     private val timerHandler          = Handler(Looper.getMainLooper())
     private val hudHandler            = Handler(Looper.getMainLooper())
-    private val checkIntervalMs       = 10_000L
-    private var tts                   : TextToSpeech? = null
+    /** Says the picture names; null when voice-over is off or this category is pictures only. */
+    private var audio                 : QuizAudio? = null
+    private var cards                 : Map<String, QuizCard> = emptyMap()      // picture path -> its names and sounds
+    private var magic                 : MagicTouchOverlay? = null
+    private var spokenPosition        = -1
     private var syncCategory          = "other"
     private var localFiles            = listOf<java.io.File>()
 
@@ -100,7 +101,7 @@ class ImagePlayerActivity : AppCompatActivity(),
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
-        viewPager.setOnTouchListener { _, event -> overlay.handleTouch(event); false }
+        magic = overlay        // fed from dispatchTouchEvent: the pager swallows touches, so a listener on it never fired
 
         // HUD
         hudRoot = buildHUD(displayCategory)
@@ -108,10 +109,10 @@ class ImagePlayerActivity : AppCompatActivity(),
 
         setContentView(root)
 
-        // ── TTS (Arabic preferred) ────────────────────────────────────────
+        // ── Voice-over ────────────────────────────────────────────────────
         val isEducational = ImageCategories.isQuizCategory(syncCategory.lowercase())
         if (isEducational && AppGraph.settings.getOr(Keys.VOICE_OVER, true)) {
-            tts = TextToSpeech(this, this)
+            audio = QuizAudio(this)
         }
 
         // ── Shake sensor ──────────────────────────────────────────────────
@@ -123,11 +124,17 @@ class ImagePlayerActivity : AppCompatActivity(),
             .sortedBy { it.name }
 
         if (localFiles.isEmpty()) {
-            Toast.makeText(this, "No images in $displayCategory. Please SYNC.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.img_none, displayCategory), Toast.LENGTH_LONG).show()
             finish(); return
         }
 
-        imageAdapter = ImageAdapter(localFiles.map { it.absolutePath }, syncCategory)
+        // The same names, recordings and animal sounds as in the quiz (and the parent's changes to them).
+        val language = QuizRepository.language()
+        cards = QuizCards.build(localFiles.map { it.name to it.absolutePath }, QuizRepository.overrides())
+            .associateBy { it.picturePath }
+        imageAdapter = ImageAdapter(localFiles.map { it.absolutePath }, syncCategory) { path ->
+            cards[path]?.let { if (language == QuizLang.AR) it.nameAr else it.nameEn }.takeIf { isEducational }
+        }
         viewPager.adapter = imageAdapter
 
         // Infinite scroll: start in the middle
@@ -140,15 +147,11 @@ class ImagePlayerActivity : AppCompatActivity(),
                 updatePageNum(position)
                 showHudBriefly()
 
-                // TTS: speak file name
-                if (isEducational && AppGraph.settings.getOr(Keys.VOICE_OVER, true)) {
-                    val actual   = position % localFiles.size
-                    val fileName = localFiles[actual].nameWithoutExtension
-                        .substringAfter("_").replace("_", " ")
-                    speak(fileName)
-                }
+                speak(position)
             }
         })
+
+        speak(startPos)        // the first picture too (it used to be silent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = finish()
@@ -217,17 +220,15 @@ class ImagePlayerActivity : AppCompatActivity(),
     }
 
     // ── TTS ───────────────────────────────────────────────────────────────
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val arabic = Locale("ar")
-            if (tts?.setLanguage(arabic) == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.language = Locale.US
-            }
-        }
-    }
-
-    private fun speak(text: String) {
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
+    /** The name of the picture at [position] in the quiz language (the parent's recording if there is one), then its sound. */
+    private fun speak(position: Int) {
+        if (position == spokenPosition) return
+        spokenPosition = position
+        val card = cards[localFiles[position % localFiles.size].absolutePath] ?: return
+        val language = QuizRepository.language()
+        // A file named in Arabic is always read by the Arabic voice.
+        val spoken = if (language == QuizLang.EN && QuizText.containsArabic(card.nameEn)) QuizLang.AR else language
+        audio?.play(QuizAudioPlan.reveal(card, spoken))
     }
 
     // ── Shake to shuffle ──────────────────────────────────────────────────
@@ -272,6 +273,7 @@ class ImagePlayerActivity : AppCompatActivity(),
             return
         }
         usage.start()
+        audio?.resume()
         timerHandler.postDelayed(usageTicker, Policy.nextCheckDelayMs(this, Policy.CAT_IMAGES))
         showHudBriefly()
     }
@@ -279,6 +281,7 @@ class ImagePlayerActivity : AppCompatActivity(),
     override fun onPause() {
         super.onPause()
         usage.stop()
+        audio?.pause()
         // FIX #3: Release wake lock when leaving
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         sensorManager?.unregisterListener(this)
@@ -287,8 +290,13 @@ class ImagePlayerActivity : AppCompatActivity(),
     }
 
     override fun onDestroy() {
-        tts?.stop(); tts?.shutdown()
+        audio?.release()
         super.onDestroy()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        magic?.handleTouch(event)
+        return super.dispatchTouchEvent(event)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

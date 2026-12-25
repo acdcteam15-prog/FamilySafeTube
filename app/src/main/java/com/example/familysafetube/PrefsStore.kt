@@ -24,6 +24,8 @@ object Keys {
     val BEDTIME_START     = stringPreferencesKey("bedtime_start")
     val BEDTIME_END       = stringPreferencesKey("bedtime_end")
     fun catLimit(category: String) = intPreferencesKey("cat_limit_$category")
+    val BEDTIME_ENABLED   = booleanPreferencesKey("bedtime_enabled")         // default on; off = no bedtime lock
+    val MAX_VOLUME        = intPreferencesKey("max_volume_percent")          // loudest the app may play, 100 = no limit
     val SYNC_WIFI_ONLY    = booleanPreferencesKey("sync_wifi_only")
     val SYNC_TIME         = stringPreferencesKey("scheduled_sync_time")
     val VOICE_OVER        = booleanPreferencesKey("enable_voice_over")
@@ -70,6 +72,7 @@ object Keys {
     val QUIZ_PHONICS      = booleanPreferencesKey("quiz_phonics")          // include letter <-> word questions
     val MATCH_ENABLED     = booleanPreferencesKey("match_enabled")         // show the matching game
     val CONNECT_ENABLED   = booleanPreferencesKey("connect_enabled")       // show the Connect quiz
+    val PLAY_ENABLED      = booleanPreferencesKey("play_enabled")          // show the Thinking games
     val QUIZ_STICKERS_JSON = stringPreferencesKey("quiz_stickers_json")    // collected sticker ids, in order
     // Celebration voice (Settings > Celebration)
     val CELEB_ON_ANSWER   = booleanPreferencesKey("celeb_on_answer")       // celebrate after every right answer

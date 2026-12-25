@@ -33,7 +33,9 @@ private const val BG_BLUR_RADIUS = 48f
 
 class ImageAdapter(
     private val imagePaths: List<String>,
-    private val category: String = ""
+    private val category: String = "",
+    /** The picture's name in the quiz language, or null to show only the file's own name. */
+    private val nameOf: (String) -> String? = { null }
 ) : RecyclerView.Adapter<ImageAdapter.ImageViewHolder>() {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ImageViewHolder {
@@ -166,7 +168,7 @@ class ImageAdapter(
 
     override fun onBindViewHolder(holder: ImageViewHolder, position: Int) {
         val actual = if (imagePaths.isNotEmpty()) position % imagePaths.size else 0
-        holder.bind(imagePaths[actual], category, actual, imagePaths.size)
+        holder.bind(imagePaths[actual], category, actual, nameOf(imagePaths[actual]))
     }
 
     override fun getItemCount() = if (imagePaths.isNotEmpty()) Int.MAX_VALUE else 0
@@ -182,7 +184,7 @@ class ImageAdapter(
         private val tvHint  : TextView
     ) : RecyclerView.ViewHolder(itemView) {
 
-        fun bind(path: String, category: String, position: Int, total: Int) {
+        fun bind(path: String, category: String, position: Int, name: String?) {
             val ctx = itemView.context
             val file = File(path)
 
@@ -254,7 +256,10 @@ class ImageAdapter(
                     tvName.text      = rawName
                     tvName.textSize  = 28f
                     tvName.setTextColor(Color.WHITE)
-                    tvSub.visibility = View.GONE
+                    // the name in the quiz language too, when it is not the same word
+                    val other = name?.takeIf { !it.equals(rawName, ignoreCase = true) }
+                    tvSub.text       = other.orEmpty()
+                    tvSub.visibility = if (other != null) View.VISIBLE else View.GONE
                 }
             }
 

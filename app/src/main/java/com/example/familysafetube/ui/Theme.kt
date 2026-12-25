@@ -30,8 +30,14 @@ object Brand {
     val OfflineBrush = Brush.linearGradient(listOf(Color(0xFF00897B), Color(0xFF26C6DA)))
     val ImagesBrush = Brush.linearGradient(listOf(Color(0xFF5E35B1), Color(0xFFAB47BC)))
     val MatchBrush = Brush.linearGradient(listOf(Color(0xFF00ACC1), Color(0xFF5C6BC0)))
-    val QuizBrush = Brush.linearGradient(listOf(Color(0xFFEC407A), Color(0xFFFFB300)))
-    val SyncBrush = Brush.linearGradient(listOf(Color(0xFFF57C00), Color(0xFFFFA726)))
+    val QuizBrush = Brush.linearGradient(listOf(Color(0xFFD81B60), Color(0xFFFB8C00)))
+    val ConnectBrush = Brush.linearGradient(listOf(Color(0xFF2E7D32), Color(0xFF7CB342)))
+    val PlayBrush = Brush.linearGradient(listOf(Color(0xFFD84315), Color(0xFFFB8C00)))
+    val SurpriseBrush = Brush.linearGradient(listOf(Color(0xFFD81B60), Color(0xFF8E24AA), Color(0xFF3949AB)))
+    /** For the game menus, one after the other. */
+    val MenuBrushes = listOf(ImagesBrush, OfflineBrush, QuizBrush, MatchBrush, ConnectBrush, PlayBrush)
+
+    val TodayBrush = Brush.linearGradient(listOf(Color(0xFF3B6FE0), Color(0xFF7B5CF0)))
     val UsageBrush = Brush.horizontalGradient(listOf(Color(0xFF4F8EF7), Color(0xFF00E676)))
 
     /** Colours for the per-category chart segments (keys match Policy.CAT_*). */

@@ -17,9 +17,11 @@ class MagicTouchOverlay(context: Context) : FrameLayout(context) {
 
     // Multiple bursts per touch for a more spectacular effect
     private val burstCount = 5
+    private companion object { const val MAX_PARTICLES = 40 }
 
     fun handleTouch(event: MotionEvent) {
-        when (event.action) {
+        if (childCount > MAX_PARTICLES) return          // a hand on the screen must not slow the video down
+        when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> burst(event.x, event.y)
             MotionEvent.ACTION_MOVE -> {
                 // Sparse trail on drag

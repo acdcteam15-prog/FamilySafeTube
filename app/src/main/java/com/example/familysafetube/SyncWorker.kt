@@ -40,6 +40,9 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         private const val SCHEDULED_NAME = "ScheduledSyncDaily"
         private const val LEGACY_SCHEDULED_NAME = "ScheduledSync"   // old one-shot chain, cancelled on upgrade
         private const val INDEX_PREFS = "SyncIndex"
+        private const val STALE_TMP_MS = 6 * 60 * 60 * 1000L
+        /** Always leave this much free, so a sync can never fill the phone up. */
+        private const val KEEP_FREE_BYTES = 200L * 1024 * 1024
 
         const val KEY_PROGRESS_TEXT    = "progress_text"
         const val KEY_PROGRESS_CURRENT = "progress_current"
@@ -177,6 +180,7 @@ class SyncWorker(context: Context, params: WorkerParameters) :
     /** @return true when everything that should sync did; false if anything failed (worker retries). */
     private suspend fun runSync(): Boolean {
         emitProgress(str(R.string.sync_scanning), 0, 0)
+        deleteStaleDownloads()
 
         val scan = scanAllFolders()
         Log.d(TAG, "Drive scan: ${scan.files.size} files, failed folders=${scan.failedCategories}")
@@ -193,11 +197,18 @@ class SyncWorker(context: Context, params: WorkerParameters) :
 
         var done = 0
         var failed = 0
+        var noSpace = false
         val total = toDownload.size
 
         for ((i, df) in toDownload.withIndex()) {
             currentCoroutineContext().ensureActive()
             emitProgress(str(R.string.sync_downloading), i, total)
+            if (applicationContext.filesDir.usableSpace < df.size + KEEP_FREE_BYTES) {
+                Log.w(TAG, "Not enough free space for ${df.name}")
+                noSpace = true
+                failed++
+                continue
+            }
             try {
                 downloadFile(df)
                 index.edit().putString(storageName(df.category, df.name), df.signature).apply()
@@ -228,6 +239,7 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         val msg = when {
             scan.missing.isNotEmpty() -> str(R.string.sync_folders_missing, scan.missing.joinToString())
             scanProblems.isNotEmpty() -> str(R.string.sync_partial, scanProblems.joinToString())
+            noSpace                   -> str(R.string.sync_no_space, done, failed)
             failed > 0                -> str(R.string.sync_done_some, done, failed)
             total > 0 && deleted > 0  -> str(R.string.sync_complete_removed, done, deleted)
             total > 0                 -> str(R.string.sync_complete, done)
@@ -239,6 +251,14 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         broadcastComplete()
 
         return scanProblems.isEmpty() && failed == 0
+    }
+
+    /** Half downloads that were interrupted long ago only waste space (each download starts from zero). */
+    private fun deleteStaleDownloads() {
+        val limit = System.currentTimeMillis() - STALE_TMP_MS
+        applicationContext.filesDir.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".tmp") && it.lastModified() < limit }
+            ?.forEach { it.delete() }
     }
 
     private fun broadcastComplete() {
@@ -448,7 +468,10 @@ class SyncWorker(context: Context, params: WorkerParameters) :
             body.byteStream().use { input ->
                 val buf = ByteArray(32 * 1024)
                 var n: Int
-                while (input.read(buf).also { n = it } != -1) out.write(buf, 0, n)
+                while (input.read(buf).also { n = it } != -1) {
+                    if (isStopped) throw CancellationException("sync stopped")     // do not keep a cancelled sync alive for a big video
+                    out.write(buf, 0, n)
+                }
             }
         }
         if (tmp.length() == 0L) { tmp.delete(); throw IOException("Zero-byte file for $fileName") }

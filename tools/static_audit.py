@@ -445,7 +445,7 @@ approot = src("ui/AppRoot.kt")
 m = re.search(r"if \(state\.lock != LockKind\.NONE\) \{(.*?)\} else \{(.*?)\n    \}\n", approot, re.S)
 if not m or "LockOverlay(" not in m.group(1) or "HomeScreen(" not in m.group(2) or "HomeScreen(" in m.group(1):
     problems.append("AppRoot must show ONLY the LockOverlay while locked and compose the HomeScreen only otherwise")
-for act in ("ImagePlayerActivity", "OfflinePlayerActivity", "YoutubePlayerActivity", "QuizActivity", "MatchActivity"):
+for act in ("ImagePlayerActivity", "OfflinePlayerActivity", "YoutubePlayerActivity", "QuizActivity", "MatchActivity", "PlayActivity"):
     t = src(act + ".kt")
     if t.count("Policy.nextCheckDelayMs(") < 2:
         problems.append(f"{act}: both the ticker and onResume must schedule with Policy.nextCheckDelayMs (exact lock, no fixed 10 s wait)")
@@ -472,13 +472,13 @@ if "fun lockNow(" not in approot or "fun unlock(" not in approot or "btn_lock_no
 main_act = src("MainActivity.kt")
 if "override fun lockNow(" not in main_act or "override fun unlock(" not in main_act:
     problems.append("MainActivity must implement lockNow() and unlock()")
-if "quizRoundsReached()" not in main_act or "recordQuizRound()" not in rc or "Keys.QUIZ_ROUNDS_LIMIT" not in src("ui/ParentFlows.kt"):
+if "quizRoundsReached()" not in main_act or "recordQuizRound()" not in rc or "Keys.QUIZ_ROUNDS_LIMIT" not in src("ui/SettingsScreen.kt"):
     problems.append("the daily quiz-round limit is not wired (MainActivity.openQuiz, QuizScreen.finishRound, Settings)")
-for f in ["MainActivity.kt"] + [os.path.join("ui", n) for n in os.listdir(os.path.join(J, "ui")) if n.endswith(".kt") and n not in ("QuizScreen.kt", "MatchScreen.kt")]:
+for f in ["MainActivity.kt"] + [os.path.join("ui", n) for n in os.listdir(os.path.join(J, "ui")) if n.endswith(".kt") and n not in ("QuizScreen.kt", "MatchScreen.kt", "PlayScreen.kt")]:
     if re.search(r"KEEP_SCREEN_ON|keepScreenOn", src(f)):
         problems.append(f"{f}: must not keep the screen on (the screen has to turn off by itself while locked)")
 vm = src("MainViewModel.kt")
-if "MutableStateFlow(MainUiState(lock = Policy.lockKind(app)))" not in vm or "copy(lock = Policy.lockKind(" not in vm:
+if not re.search(r"MutableStateFlow\(\s*MainUiState\(\s*lock = Policy\.lockKind\(app\)", vm) or "copy(lock = Policy.lockKind(" not in vm:
     problems.append("MainViewModel must know the lock instantly (a locked app must never flash its home screen)")
 check("lock screen, exact timing, stacked quiz, celebration, round limit", problems)
 
@@ -506,7 +506,7 @@ check("no merge, no conflict markers", problems)
 
 # 18. The celebration voice: configurable in Settings, used by the quiz and the matching game, every setting saved and applied
 problems = []
-for scr in ("ui/QuizScreen.kt", "ui/MatchScreen.kt"):
+for scr in ("ui/QuizScreen.kt", "ui/MatchScreen.kt", "ui/PlayScreen.kt"):
     t = src(scr)
     for need in ("CelebrationVoice(CelebrationStore.load()", "celebrationVoice.steps(CelebrationEvent.ANSWER)", "celebrationVoice.steps(CelebrationEvent.ROUND)"):
         if need not in t: problems.append(f"{scr}: lacks '{need}'")
@@ -515,9 +515,9 @@ for scr in ("ui/QuizScreen.kt", "ui/MatchScreen.kt"):
 qa = src("QuizAudio.kt")
 for need in ("is AudioStep.Effect -> playEffect(step, gen, next)", "handler.postDelayed({ if (gen == generation) done() }, ms.toLong())", "setPitch(step.pitch)", "setSpeechRate(step.rate)"):
     if need not in qa: problems.append(f"QuizAudio.kt lacks '{need}' (sound effects must be waited for; the voice style must be applied)")
-pf = src("ui/ParentFlows.kt")
+pf = src("ui/SettingsScreen.kt")
 for need in ("CelebrationSection(", "CelebrationStore.write(p, celebration)", "CelebrationPlan.build("):
-    if need not in pf: problems.append(f"ParentFlows.kt (Settings) lacks '{need}'")
+    if need not in pf: problems.append(f"SettingsScreen.kt lacks '{need}'")
 store = src("CelebrationStore.kt")
 for key in re.findall(r"val (CELEB_\w+)\s*=", src("PrefsStore.kt")):
     if store.count("Keys." + key) < 2: problems.append(f"Keys.{key} must be both read and written by CelebrationStore")
@@ -556,8 +556,8 @@ if "PhoneLock.prompt(" not in flows or "GateRules.start(" not in flows:
     problems.append("ParentGate must start with the phone-lock prompt (PhoneLock.prompt / GateRules.start)")
 if "GateRules.gateOpenForAttempts(" not in flows:
     problems.append("a PIN / maths lockout must not shut the parent out of the phone lock (GateRules.gateOpenForAttempts)")
-for key in ("Keys.PHONE_LOCK]", "Keys.PHONE_LOCK_BIO_ONLY]"):
-    if flows.count(key) < 1: problems.append(f"Settings does not save {key}")
+for key in ("store(Keys.PHONE_LOCK,", "store(Keys.PHONE_LOCK_BIO_ONLY,"):
+    if src("ui/SettingsScreen.kt").count(key) < 1: problems.append(f"Settings does not save {key}")
 pl = src("PhoneLock.kt")
 if "setAllowedAuthenticators(" not in pl or "setNegativeButtonText(" not in pl:
     problems.append("PhoneLock.prompt: with biometric-only the prompt needs a negative button; without it, none (the phone throws otherwise)")
@@ -585,7 +585,7 @@ sec = src("ui/CelebrationSection.kt")
 for need in ("config.copy(diacritics", "config.copy(gender", "onHear(id)", "onOpenVoiceSettings", "ttsAvailable"):
     if need not in sec: problems.append(f"Settings > Celebration lacks '{need}'")
 for need in ("onHear = {", "celebration.diacritics", "isTtsAvailable(quizLang)"):
-    if need not in src("ui/ParentFlows.kt"): problems.append(f"ParentFlows.kt (Settings) lacks '{need}'")
+    if need not in src("ui/SettingsScreen.kt"): problems.append(f"SettingsScreen.kt lacks '{need}'")
 check("celebration: Arabic with tashkeel, hear each phrase, voice check", problems)
 
 # 20. New picture categories from any Drive folder inside Offline/Images
@@ -596,7 +596,7 @@ if "ImageCategoryStore.updateAfterScan(" not in sw: problems.append("SyncWorker 
 if 'listOf("videos", "animals", "letters", "veg&fruits", "other", "config")' in sw and "customIds()" not in sw:
     problems.append("SyncWorker must own the new categories' files, not only the four fixed ones")
 if "ImageCategoryStore.rows(" not in src("ui/ParentFlows.kt"): problems.append("the category picker must list every category (ImageCategoryStore.rows)")
-if "RemovedFoldersSection()" not in src("ui/ParentFlows.kt"): problems.append("Settings must show the removed-folder questions")
+if "RemovedFoldersSection()" not in src("ui/SettingsScreen.kt"): problems.append("Settings must show the removed-folder questions")
 for need, where in (("ImageCategoryStore.quizIds()", "QuizRepository.kt"), ("ImageCategoryStore.load().allIds()", "MainViewModel.kt"), ("isQuizCategory(", "ImagePlayerActivity.kt")):
     if need not in src(where): problems.append(f"{where} still uses a fixed category list ('{need}' missing)")
 for fixed in ('listOf("animals", "letters", "veg&fruits")', 'listOf("animals", "letters", "veg&fruits", "other")'):
@@ -604,6 +604,25 @@ for fixed in ('listOf("animals", "letters", "veg&fruits")', 'listOf("animals", "
         if fixed in src(f): problems.append(f"{f}: fixed category list {fixed}")
 if "Keys.IMAGE_BOOK" not in src("ImageCategoryStore.kt"): problems.append("the category book must be stored in Keys.IMAGE_BOOK")
 check("new picture categories from Drive folders", problems)
+
+# 21. Bugs found by reading the whole app for 1.11.0: they must not come back
+problems = []
+for f in glob.glob(os.path.join(J, "ui", "*.kt")):
+    if re.search(r"remember \{ QuizAudio\(", read(f)) and not f.endswith("RememberQuizAudio.kt"):
+        problems.append(f"{os.path.basename(f)}: use rememberQuizAudio(), or the voice keeps talking after the app is left")
+for act in ("MainActivity", "ImagePlayerActivity", "OfflinePlayerActivity", "YoutubePlayerActivity", "QuizActivity", "MatchActivity", "PlayActivity", "VideoPickerActivity"):
+    blk = re.search(r'<activity\s[^>]*android:name="\.%s"[^>]*>' % act, manifest)
+    if not blk or "orientation|screenSize" not in blk.group(0): problems.append(f"{act}: turning the phone must not restart it (android:configChanges)")
+if "leftTheList(" not in src("YoutubePlayerActivity.kt"): problems.append("YoutubePlayerActivity must leave videos that are not on the list (doUpdateVisitedHistory)")
+st = src("ui/SettingsScreen.kt")
+prefs = src("PrefsStore.kt")
+for key in ("TIME_LIMIT_MINS", "BEDTIME_ENABLED", "BEDTIME_START", "BEDTIME_END", "WEEKEND_ENABLED", "WEEKEND_DAYS", "WEEKEND_LIMIT", "WEEKEND_BED_START",
+            "WEEKEND_BED_END", "SYNC_TIME", "SYNC_WIFI_ONLY", "MAX_VOLUME", "SHUFFLE_OFFLINE", "VIDEO_PICKER", "AUTOPLAY_NEXT", "VOICE_OVER", "QUIZ_LANG", "QUIZ_LEVEL",
+            "QUIZ_SOUND_ONLY", "QUIZ_PHONICS", "QUIZ_ROUNDS_LIMIT", "QUIZ_DECKS", "REMOTE_ENABLED", "PHONE_LOCK", "PHONE_LOCK_BIO_ONLY"):
+    if f"store(Keys.{key}," not in st and f"it[Keys.{key}] = on" not in st: problems.append(f"Settings has no control that stores Keys.{key}")
+for key in ("CARD_YOUTUBE", "CARD_VIDEOS", "CARD_IMAGES", "QUIZ_ENABLED", "PLAY_ENABLED", "CONNECT_ENABLED", "MATCH_ENABLED"):
+    if f"HomeCard(Keys.{key}," not in st: problems.append(f"Settings > Home screen lacks Keys.{key}")
+check("1.11.0: no lost voice, no restart on rotation, YouTube stays on the list, every setting has a control", problems)
 
 print()
 if failures:

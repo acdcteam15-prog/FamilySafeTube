@@ -18,12 +18,18 @@ enum class MatchKind {
     /** Connect quiz: an animal to where it lives. */
     ANIMAL_HOME,
     /** Connect quiz: a picture to its shadow. */
-    SHADOW;
+    SHADOW,
+    /** Connect quiz: opposites (day and night). */
+    OPPOSITE,
+    /** Connect quiz: a person to what they work with. */
+    JOB_TOOL,
+    /** Connect quiz: two things of the same colour. */
+    SAME_COLOR;
 
     companion object {
         /** The matching game's own kinds. */
         val CLASSIC = listOf(LETTER_OBJECT, NUMBER_COUNT, SOUND_PICTURE)
-        val CONNECT = listOf(ANIMAL_FOOD, FOOD_SOURCE, MOTHER_BABY, ANIMAL_HOME, SHADOW)
+        val CONNECT = listOf(ANIMAL_FOOD, FOOD_SOURCE, MOTHER_BABY, ANIMAL_HOME, SHADOW, OPPOSITE, JOB_TOOL, SAME_COLOR)
     }
 }
 
@@ -48,6 +54,7 @@ object MatchBuilder {
 
     private fun objectsWithSound(objects: List<QuizCard>) =
         objects.filter { Phonics.isObject(it) && it.hasSound }.distinctBy { it.labelEn.lowercase() }
+            .distinctBy { it.soundFile ?: it.builtInSoundKey }      // dog and puppy bark the same: only one of them per board
 
     /** How many pairs each kind could make with the available cards. */
     fun available(kind: MatchKind, objects: List<QuizCard>, letters: List<QuizCard>, lang: QuizLang): Int = when (kind) {
@@ -59,7 +66,8 @@ object MatchBuilder {
         MatchKind.NUMBER_COUNT -> QuizDecks.COUNTING_MAX
         MatchKind.SOUND_PICTURE -> objectsWithSound(objects).size
         MatchKind.ANIMAL_FOOD, MatchKind.FOOD_SOURCE, MatchKind.MOTHER_BABY,
-        MatchKind.ANIMAL_HOME, MatchKind.SHADOW -> ConnectContent.size(kind)
+        MatchKind.ANIMAL_HOME, MatchKind.SHADOW, MatchKind.OPPOSITE,
+        MatchKind.JOB_TOOL, MatchKind.SAME_COLOR -> ConnectContent.size(kind)
     }
 
     fun possibleKinds(objects: List<QuizCard>, letters: List<QuizCard>, lang: QuizLang): List<MatchKind> =
@@ -94,9 +102,10 @@ object MatchBuilder {
                 digits.keys.filter { it in dots }.shuffled(random).take(wanted).map { MatchPair("p_$it", digits.getValue(it), dots.getValue(it)) }
             }
             MatchKind.SOUND_PICTURE ->
-                objectsWithSound(objects).shuffled(random).take(wanted).map { MatchPair("p_${it.id}", soundTile(it), it) }
+                objectsWithSound(objects.shuffled(random)).shuffled(random).take(wanted).map { MatchPair("p_${it.id}", soundTile(it), it) }
             MatchKind.ANIMAL_FOOD, MatchKind.FOOD_SOURCE, MatchKind.MOTHER_BABY,
-            MatchKind.ANIMAL_HOME, MatchKind.SHADOW -> ConnectContent.pairs(kind, objects, wanted, random)
+            MatchKind.ANIMAL_HOME, MatchKind.SHADOW, MatchKind.OPPOSITE,
+            MatchKind.JOB_TOOL, MatchKind.SAME_COLOR -> ConnectContent.pairs(kind, objects, wanted, random)
         }
         if (pairs.size < MIN_PAIRS) return null
         val ids = pairs.map { it.id }

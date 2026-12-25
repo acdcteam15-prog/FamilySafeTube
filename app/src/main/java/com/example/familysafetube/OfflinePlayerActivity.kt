@@ -9,11 +9,14 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -32,7 +35,6 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
     private var videoAdapter         : VideoAdapter? = null
     private val timerHandler         = Handler(Looper.getMainLooper())
     private val hudHandler           = Handler(Looper.getMainLooper())
-    private val checkIntervalMs      = 10_000L
     private var isTouchLocked        = false
     private var lockBtn              : ImageButton? = null
 
@@ -43,10 +45,17 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
     private var autoplayNext         = false
     private var loadedIndex          = -1
     private var userPaused           = false
+    /** Where the video was when the app was left, so coming back continues instead of starting again. */
+    private var resumePath           : String? = null
+    private var resumeMs             = 0L
+    /** Videos in a row that could not be played (a damaged file must not leave a black screen). */
+    private var errorsInRow          = 0
+    private var magic                : MagicTouchOverlay? = null
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             activeHolder?.showBuffering(state == Player.STATE_BUFFERING)
+            if (state == Player.STATE_READY) errorsInRow = 0
             if (state == Player.STATE_ENDED && autoplayNext && files.size > 1) advanceToNextVideo(files.size)
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -57,6 +66,14 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         override fun onPlayerError(error: PlaybackException) {
             Log.e("OfflinePlayer", "ExoPlayer error: ${error.message}")
             activeHolder?.showBuffering(false)
+            // Skip a video that cannot be played; stop when none of them can.
+            errorsInRow++
+            if (files.size > 1 && errorsInRow < files.size) viewPager.post { if (player != null) advanceToNextVideo(files.size) }
+        }
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Also paused by a phone call or unplugged headphones: show the play sign, and a tap continues.
+            userPaused = !playWhenReady
+            activeHolder?.showPaused(!playWhenReady)
         }
     }
 
@@ -110,7 +127,7 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
-        viewPager.setOnTouchListener { _, event -> overlay.handleTouch(event); false }
+        magic = overlay        // fed from dispatchTouchEvent: the pager's pages swallow touches, so a listener on it never fired
 
         // ── HUD ───────────────────────────────────────────────────────────
         hudRoot = buildHUD(root)
@@ -121,6 +138,8 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         // ── Load videos ───────────────────────────────────────────────────
         // The video tapped in the picker (or the one on screen before Android rebuilt this screen) plays first.
         val first = savedInstanceState?.getString(STATE_CURRENT) ?: intent.getStringExtra(EXTRA_START)
+        resumePath = savedInstanceState?.getString(STATE_RESUME)
+        resumeMs = savedInstanceState?.getLong(STATE_RESUME_MS) ?: 0L
         val playlist = OfflinePlaylist.build(
             paths = OfflinePlaylist.localVideos(this),
             shuffle = AppGraph.settings.getOr(Keys.SHUFFLE_OFFLINE, true),
@@ -170,6 +189,7 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         files.getOrNull(viewPager.currentItem)?.let { outState.putString(STATE_CURRENT, it) }
+        resumePath?.let { outState.putString(STATE_RESUME, it); outState.putLong(STATE_RESUME_MS, resumeMs) }
     }
 
     // ── HUD builder ───────────────────────────────────────────────────────
@@ -269,6 +289,11 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
 
     private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(this).build().also { exo ->
         exo.volume = 1f
+        // Pause for phone calls and other apps' sound, and when the headphones are unplugged.
+        exo.setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true
+        )
+        exo.setHandleAudioBecomingNoisy(true)
         // Autoplay on  -> play once, then advance the pager (see playerListener).
         // Autoplay off -> loop the current video forever. A single video always loops.
         exo.repeatMode =
@@ -307,7 +332,9 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         userPaused = false
         holder.showPaused(false)
         holder.showBuffering(true)
-        exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+        val startMs = if (files[position] == resumePath) resumeMs else 0L
+        resumePath = null
+        exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)), startMs)
         exo.prepare()
         exo.playWhenReady = true
         loadedIndex = position
@@ -317,15 +344,7 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
     override fun onVideoTapped(holder: VideoAdapter.VideoViewHolder) {
         if (holder !== activeHolder) return
         val exo = player ?: return
-        if (exo.isPlaying) {
-            exo.pause()
-            userPaused = true
-            holder.showPaused(true)
-        } else if (userPaused) {
-            exo.play()
-            userPaused = false
-            holder.showPaused(false)
-        }
+        if (exo.playWhenReady) exo.pause() else exo.play()      // the listener shows / hides the play sign
     }
 
     /** Frees the decoder and clears the keep-screen-on flag. Safe to call repeatedly. */
@@ -334,6 +353,7 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         activeHolder?.detachPlayer()
         activeHolder = null
         player?.let {
+            files.getOrNull(loadedIndex)?.let { path -> resumePath = path; resumeMs = it.currentPosition.coerceAtLeast(0L) }
             it.removeListener(playerListener)
             it.release()
         }
@@ -381,7 +401,7 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         Immersive.enter(this)
 
         // In landscape the video should fill the full width; ExoPlayer's PlayerView
-        // handles aspect ratio internally via RESIZE_MODE_ZOOM set in VideoAdapter,
+        // handles aspect ratio internally via RESIZE_MODE_FIT set in VideoAdapter,
         // but the ViewPager itself needs to know the new dimensions.
         // Forcing a layout pass on the viewpager is sufficient.
         viewPager.requestLayout()
@@ -403,6 +423,11 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         finish()
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        magic?.handleTouch(event)
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) Immersive.enter(this)
@@ -412,5 +437,7 @@ class OfflinePlayerActivity : AppCompatActivity(), VideoAdapter.Host {
         /** Path of the video to play first (set by the video picker). */
         const val EXTRA_START = "start_video"
         private const val STATE_CURRENT = "current_video"
+        private const val STATE_RESUME = "resume_video"
+        private const val STATE_RESUME_MS = "resume_ms"
     }
 }
